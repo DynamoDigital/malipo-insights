@@ -1,0 +1,43 @@
+services:
+
+  # ── Tier-3 database (self-contained dev instance) ───────────────────────────
+  db:
+    image: mariadb:10.4
+    container_name: malipo-db
+    environment:
+      MYSQL_ROOT_PASSWORD: malipo_root
+      MYSQL_DATABASE: malipo
+      MYSQL_USER: ontop
+      MYSQL_PASSWORD: ontoppass
+    volumes:
+      - ./init-db:/docker-entrypoint-initdb.d:ro   # runs 01_schema.sql on first boot
+      - malipo_db_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-uontop", "-pontoppass"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+  # ── Ontop SPARQL endpoint (virtual KG over the DB) ───────────────────────────
+  ontop:
+    image: ontop/ontop:5.5.0
+    container_name: malipo-ontop
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "${ONTOP_PORT:-8080}:8080"
+    environment:
+      ONTOP_ONTOLOGY_FILE:   /opt/ontop/input/malipo-insights.tbox.ttl
+      ONTOP_MAPPING_FILE:    /opt/ontop/input/malipo-r2rml.ttl
+      ONTOP_PROPERTIES_FILE: /opt/ontop/input/ontop.properties
+      ONTOP_CORS_ALLOWED_ORIGINS: "*"
+      ONTOP_DEV_MODE: "true"    # enables the SPARQL web UI at http://localhost:${ONTOP_PORT}
+    volumes:
+      - ../../ontology/malipo-insights.tbox.ttl:/opt/ontop/input/malipo-insights.tbox.ttl:ro
+      - ../../ontology/mappings/malipo-r2rml.ttl:/opt/ontop/input/malipo-r2rml.ttl:ro
+      - ./ontop.properties:/opt/ontop/input/ontop.properties:ro
+      - ./jdbc:/opt/ontop/jdbc:ro
+
+volumes:
+  malipo_db_data:

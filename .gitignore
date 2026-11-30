@@ -1,0 +1,4 @@
+*.skill
+*.rtf
+.claude/
+source-files/

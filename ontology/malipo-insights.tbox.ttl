@@ -1,0 +1,788 @@
+@prefix rdf:     <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix rdfs:    <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix owl:     <http://www.w3.org/2002/07/owl#> .
+@prefix xsd:     <http://www.w3.org/2001/XMLSchema#> .
+@prefix schema:  <https://schema.org/> .
+@prefix gr:      <http://purl.org/goodrelations/v1#> .
+@prefix prov:    <http://www.w3.org/ns/prov#> .
+@prefix qudt:    <http://qudt.org/schema/qudt/> .
+@prefix skos:    <http://www.w3.org/2004/02/skos/core#> .
+@prefix dcterms: <http://purl.org/dc/terms/> .
+@prefix foaf:    <http://xmlns.com/foaf/0.1/> .
+@prefix vcard:   <http://www.w3.org/2006/vcard/ns#> .
+@prefix proc:    <https://kg.example/procurement#> .
+@prefix :        <http://example.org/ontology/malipo-insights#> .
+
+##
+## Ontology metadata
+##
+: a owl:Ontology ;
+    rdfs:label "Malipo Insights Ontology" ;
+    rdfs:comment "T-Box for an AI/ML invoice-intelligence platform (built by Link Datacenter for Data Exchange).
+    Unifies concepts across a technical API annex (annex 1-tech description of the soft. application.doc),
+    an ML architecture diagram (ML ARCHITECTURE.docx), an item-clustering flowchart (Invoice Item Analysis.docx),
+    two handwritten concept sketches (IMG_2416.jpeg, IMG_2417.jpeg), and the live MALIPO.GenAI codebase.
+    A commercial-document ecosystem (receipt / supplier invoice / purchase order / delivery note / payment advice)
+    is integrated from a prior Enterprise Procurement Ontology (procurement.ttl); see the alignment block at the end.
+    Covers OCR invoice extraction, item clustering, anomaly detection, and price/merchant recommendation." ;
+    dcterms:created "2026-09-03"^^xsd:date ;
+    dcterms:modified "2026-10-06"^^xsd:date .
+
+##########################################################################
+## T-BOX -- classes and properties only. No individuals in this section.
+##########################################################################
+
+## ------------------------------------------------------------------
+## Commercial document hierarchy (aligned to schema.org)
+## A Receipt / Invoice / PurchaseOrder / DeliveryNote / PaymentAdvice is a
+## kind of :CommercialDocument. The set is OPEN: add new document types as
+## subclasses of :CommercialDocument without touching anything else. Shared
+## relations (:hasLineItem, parties, financials) are declared on the super-
+## class so every current and future subtype inherits them. Do NOT close the
+## set with owl:unionOf while new types are still expected.
+## ------------------------------------------------------------------
+
+:CommercialDocument a owl:Class ;
+    rdfs:label "Commercial document" ;
+    rdfs:comment "Any trade/commercial document that can carry line items and parties: receipts, supplier invoices, purchase orders, delivery notes, payment advices. Open superclass — extend by adding subclasses." .
+
+:Receipt a owl:Class ;
+    rdfs:label "Receipt" ;
+    rdfs:subClassOf :CommercialDocument, schema:Invoice ;
+    rdfs:comment "A checkout/transaction receipt: a biller, line items, a total, and (for OCR-scanned receipts) an invoice date. The core Malipo document — grounded in the annex API payloads (checkoutId/biller/checkoutItems/total), the Invoices table in ML ARCHITECTURE.docx, and the 'Invoice' node of Invoice Item Analysis.docx. (Formerly modeled as :Invoice.)" .
+
+:Invoice a owl:Class ;
+    rdfs:label "Invoice (supplier)" ;
+    rdfs:subClassOf :CommercialDocument, schema:Invoice ;
+    owl:equivalentClass proc:Invoice ;
+    rdfs:comment "A commercial/supplier invoice issued by a supplier to a buyer. Distinct from a :Receipt (point-of-sale checkout). Adopted from procurement.ttl. Spec-only in MALIPO.GenAI today." .
+
+:PurchaseOrder a owl:Class ;
+    rdfs:label "Purchase order" ;
+    rdfs:subClassOf :CommercialDocument, schema:Order ;
+    owl:equivalentClass proc:PurchaseOrder ;
+    rdfs:comment "A purchase order placed by a buying organisation to a vendor. Adopted from procurement.ttl. No DB backing today (spec-only)." .
+
+:DeliveryNote a owl:Class ;
+    rdfs:label "Delivery note" ;
+    rdfs:subClassOf :CommercialDocument, schema:ParcelDelivery ;
+    owl:equivalentClass proc:DeliveryNote ;
+    rdfs:comment "A document accompanying a shipment of goods. Adopted from procurement.ttl (which aligned it to schema:OrderDelivery; schema:ParcelDelivery is used here as the maintained schema.org term). Spec-only." .
+
+:PaymentAdvice a owl:Class ;
+    rdfs:label "Payment advice" ;
+    rdfs:subClassOf :CommercialDocument ;
+    owl:equivalentClass proc:PaymentAdvice ;
+    rdfs:comment "A document notifying the payee that a payment has been executed. Adopted from procurement.ttl. Spec-only." .
+
+:LineItem a owl:Class ;
+    rdfs:label "Line item" ;
+    rdfs:subClassOf schema:Product ;
+    skos:closeMatch proc:LineItem ;
+    rdfs:comment "A single item on a commercial document (the annex 'checkoutItem' / OCR 'CheckOutItem', the 'Item' node of Invoice Item Analysis.docx, and proc:LineItem). Carries name, id, unit price, quantity, subtotal and description, and is the unit that is clustered, anomaly-checked and recommended on. (Kept under schema:Product; proc:LineItem is schema:OrderItem — linked via skos:closeMatch rather than re-parented.)" .
+
+:Biller a owl:Class ;
+    rdfs:label "Biller" ;
+    rdfs:subClassOf schema:Organization ;
+    rdfs:comment "The party that issues the receipt/checkout, with name, id and billerType (e.g. MERCHANT). From the 'biller' object in the annex request payloads." .
+
+:Merchant a owl:Class ;
+    rdfs:label "Merchant" ;
+    rdfs:subClassOf schema:Organization ;
+    rdfs:comment "A seller that can be recommended for an item (annex Merchant Recommendation API and recommendation term 2002 'Recommended Merchant'; 'Price Advisory (Merchant)' in IMG_2416.jpeg). A Biller with billerType MERCHANT is also a Merchant." .
+
+:BankAccount a owl:Class ;
+    rdfs:label "Bank account" ;
+    rdfs:subClassOf schema:BankAccount ;
+    owl:equivalentClass proc:BankAccount ;
+    rdfs:comment "Bank account details used in a payment advice. Adopted from procurement.ttl." .
+
+:ContactPerson a owl:Class ;
+    rdfs:label "Contact person" ;
+    rdfs:subClassOf schema:Person ;
+    owl:equivalentClass proc:ContactPerson ;
+    rdfs:comment "A contact person named on a document (often in a free-text remarks field). Adopted from procurement.ttl." .
+
+:User a owl:Class ;
+    rdfs:label "User" ;
+    rdfs:subClassOf foaf:Person ;
+    rdfs:comment "An authenticated user of the platform (annex Authentication API username/token; Users table in ML ARCHITECTURE.docx)." .
+
+:Purchase a owl:Class ;
+    rdfs:label "Purchase" ;
+    rdfs:subClassOf schema:BuyAction ;
+    rdfs:comment "A recorded purchase transaction associated with a user/merchant. From the Purchases table in ML ARCHITECTURE.docx." .
+
+:EtimsProduct a owl:Class ;
+    rdfs:label "eTIMS product" ;
+    rdfs:subClassOf schema:Product ;
+    rdfs:comment "A catalogue product in the eTIMS (Kenya electronic Tax Invoice Management System) reference database, with product name, product number and brand. From the 'Etims database' node of Invoice Item Analysis.docx; a LineItem may be mapped to an eTIMS product." .
+
+## ------------------------------------------------------------------
+## Analytics / ML-domain classes (project-local; no external equivalent)
+## ------------------------------------------------------------------
+
+:Cluster a owl:Class ;
+    rdfs:label "Cluster" ;
+    rdfs:comment "A group of similar items sharing a computed average price, used for price verification and merchant recommendation (annex assignedCluster / NewClusterAveragePrice; 'Clusters' and 'Cluster Table' nodes across Invoice Item Analysis.docx and ML ARCHITECTURE.docx)." .
+
+:BaseCluster a owl:Class ;
+    rdfs:label "Base cluster" ;
+    rdfs:subClassOf :Cluster ;
+    rdfs:comment "A seed/reference cluster an incoming item is first allocated against before finer assignment. From the 'Base Cluster' and 'Allocate to a cluster' nodes of Invoice Item Analysis.docx." .
+
+:ClusteringAlgorithm a owl:Class ;
+    rdfs:label "Clustering algorithm" ;
+    rdfs:comment "The algorithm that assigns items to clusters. From the 'Clustering algorithm' node of Invoice Item Analysis.docx and the 'Clustering' node of ML ARCHITECTURE.docx." .
+
+:FeatureExtraction a owl:Class ;
+    rdfs:label "Feature extraction" ;
+    rdfs:comment "The step that turns an item name into features for clustering (semi-data index, cosine vector of words, word-count similarity). From the 'Features Extraction' / 'Cosine vector or words' / 'Word count similarity' nodes of Invoice Item Analysis.docx." .
+
+:MLModel a owl:Class ;
+    rdfs:label "ML model" ;
+    rdfs:comment "A machine-learning model in the platform, described by its inputs and outputs. From the 'ML modal inputs/outputs' nodes of ML ARCHITECTURE.docx ('modal' = 'model')." .
+
+:CustomModel a owl:Class ;
+    rdfs:label "Custom model" ;
+    rdfs:subClassOf :MLModel ;
+    rdfs:comment "A bespoke model (the 'CustomModals' node of ML ARCHITECTURE.docx)." .
+
+:SegmentedModel a owl:Class ;
+    rdfs:label "Segmented model" ;
+    rdfs:subClassOf :MLModel ;
+    rdfs:comment "A model producing segmented/amount-distribution outputs (the 'Segmented Modal' and 'Amountdist' nodes of ML ARCHITECTURE.docx)." .
+
+:Anomaly a owl:Class ;
+    rdfs:label "Anomaly" ;
+    rdfs:comment "A detected discrepancy flagged against a line item, identified by a numeric code and description (e.g. 1001 Price anomaly, 1002 Product lifetime anomaly). From the anomalyFlags of the Verification & Recommendation and Submit New Invoice APIs in annex 1." .
+
+:Recommendation a owl:Class ;
+    rdfs:label "Recommendation" ;
+    rdfs:comment "The set of actionable recommendations produced for a line item (recommended price and/or recommended merchant). Grounded in the Verification & Recommendation API response of annex 1 and 'itemized price analysis -> Price Advisory' in IMG_2416.jpeg." .
+
+:RecommendationTerm a owl:Class ;
+    rdfs:label "Recommendation term" ;
+    rdfs:comment "A single recommendation entry with a term code, term value and term description (e.g. 2001 Recommended Price, 2002 Recommended Merchant). From the recommendationTerms array in annex 1." .
+
+:AdminPanel a owl:Class ;
+    rdfs:label "Admin panel" ;
+    rdfs:comment "The human-supervision interface for exploring, managing and refining cluster assignments. From annex 1 Admin Panel, the 'Admin Panel for human supervision' node of Invoice Item Analysis.docx, and 'Agreement AC -> Admin Panel' in ML ARCHITECTURE.docx." .
+
+:PersonalizedService a owl:Class ;
+    rdfs:label "Personalized service" ;
+    rdfs:comment "A tailored/value-added service layered on the platform. From the 'Add PersonalizedServices' node of ML ARCHITECTURE.docx." .
+
+:GeographicRegion a owl:Class ;
+    rdfs:label "Geographic region" ;
+    rdfs:subClassOf schema:Place ;
+    rdfs:comment "A geography over which invoice items and relationships can be plotted (planned graph/relationship visualization). From the 'Graph + Relationships (Africa vision)' and 'Plot Geographies' notes in IMG_2416.jpeg." .
+
+## ------------------------------------------------------------------
+## System / process classes (project-local)
+## ------------------------------------------------------------------
+
+:API a owl:Class ;
+    rdfs:label "API" ;
+    rdfs:comment "A service endpoint exposed by the platform. Superclass of the six services documented in annex 1." .
+
+:VerificationRecommendationAPI a owl:Class ;
+    rdfs:label "Verification & Recommendation API" ;
+    rdfs:subClassOf :API ;
+    rdfs:comment "Verifies item price and lifetime, detects anomalies, and recommends price and merchant per item. Section 1 of annex 1." .
+
+:SubmitInvoiceAPI a owl:Class ;
+    rdfs:label "Submit New Invoice API" ;
+    rdfs:subClassOf :API ;
+    rdfs:comment "Submits new invoice data, assigns each item to a cluster and recalculates the cluster average price. Section 2 of annex 1." .
+
+:OCRAPI a owl:Class ;
+    rdfs:label "OCR / Scanning Digital Invoice API" ;
+    rdfs:subClassOf :API ;
+    rdfs:comment "Extracts structured invoice data from digital invoice images (.png/.jpg/.webp) via OCR. Section 3 of annex 1; 'Extract OCR' in ML ARCHITECTURE.docx; 'OCR Invoices (Paper, Digital)' in IMG_2416.jpeg." .
+
+:MerchantRecommendationAPI a owl:Class ;
+    rdfs:label "Merchant Recommendation API" ;
+    rdfs:subClassOf :API ;
+    rdfs:comment "Recommends the best merchant for a list of item names. Section 4 of annex 1." .
+
+:AuthenticationAPI a owl:Class ;
+    rdfs:label "Authentication API" ;
+    rdfs:subClassOf :API ;
+    rdfs:comment "Authenticates users and issues access tokens. Section 5 of annex 1." .
+
+:OCRExtraction a owl:Class ;
+    rdfs:label "OCR extraction" ;
+    rdfs:subClassOf prov:Activity ;
+    rdfs:comment "The activity of extracting structured invoice content from an invoice image, producing a document individual. Grounded in the OCR API (annex 1 section 3) and 'Extract OCR' in ML ARCHITECTURE.docx." .
+
+:Server a owl:Class ;
+    rdfs:label "Server" ;
+    rdfs:comment "A hardware server hosting part of the platform, described by OS, CPU, GPU and storage. From the Hardware Requirements table (section 6) of annex 1." .
+
+:ApplicationServer a owl:Class ;
+    rdfs:label "Application server" ;
+    rdfs:subClassOf :Server ;
+    rdfs:comment "Hosts the REST app, Admin Portal and file server. From annex 1 section 6." .
+
+:MLServer a owl:Class ;
+    rdfs:label "ML server" ;
+    rdfs:subClassOf :Server ;
+    rdfs:comment "AI & ML backend (GPU-equipped). From annex 1 section 6." .
+
+:DatabaseServer a owl:Class ;
+    rdfs:label "Database server" ;
+    rdfs:subClassOf :Server ;
+    rdfs:comment "Hosts the relational database (PostgreSQL / SQL Server). From annex 1 section 6; corresponds to the 'Database tables' node of ML ARCHITECTURE.docx." .
+
+##########################################################################
+## Object properties (relationships)
+##########################################################################
+
+:hasLineItem a owl:ObjectProperty ;
+    rdfs:label "has line item" ;
+    rdfs:subPropertyOf schema:orderedItem ;
+    rdfs:domain :CommercialDocument ;
+    rdfs:range :LineItem ;
+    rdfs:comment "Links any commercial document to the items it contains. Declared on :CommercialDocument so every subtype (receipt, invoice, PO, delivery note) inherits it." .
+
+:hasBiller a owl:ObjectProperty ;
+    rdfs:label "has biller" ;
+    rdfs:domain :CommercialDocument ;
+    rdfs:range :Biller ;
+    rdfs:comment "The party that issued the document (annex 'biller' object)." .
+
+:assignedToCluster a owl:ObjectProperty ;
+    rdfs:label "assigned to cluster" ;
+    rdfs:domain :LineItem ;
+    rdfs:range :Cluster ;
+    rdfs:comment "The cluster a line item is assigned to (annex assignedCluster; 'Allocate to a cluster' in Invoice Item Analysis.docx)." .
+
+:hasAnomaly a owl:ObjectProperty ;
+    rdfs:label "has anomaly" ;
+    rdfs:domain :LineItem ;
+    rdfs:range :Anomaly ;
+    rdfs:comment "Anomaly flags raised against a line item (annex anomalyFlags)." .
+
+:hasRecommendation a owl:ObjectProperty ;
+    rdfs:label "has recommendation" ;
+    rdfs:domain :LineItem ;
+    rdfs:range :Recommendation ;
+    rdfs:comment "The recommendation object produced for a line item." .
+
+:hasRecommendationTerm a owl:ObjectProperty ;
+    rdfs:label "has recommendation term" ;
+    rdfs:domain :Recommendation ;
+    rdfs:range :RecommendationTerm ;
+    rdfs:comment "The individual recommended-price / recommended-merchant terms (annex recommendationTerms)." .
+
+:recommendsMerchant a owl:ObjectProperty ;
+    rdfs:label "recommends merchant" ;
+    rdfs:domain :Recommendation ;
+    rdfs:range :Merchant ;
+    rdfs:comment "The merchant recommended for the item (recommendation term 2002; Merchant Recommendation API)." .
+
+:mappedToEtimsProduct a owl:ObjectProperty ;
+    rdfs:label "mapped to eTIMS product" ;
+    rdfs:domain :LineItem ;
+    rdfs:range :EtimsProduct ;
+    rdfs:comment "Links a line item to its matched eTIMS catalogue product (Invoice Item Analysis.docx)." .
+
+:usesAlgorithm a owl:ObjectProperty ;
+    rdfs:label "uses algorithm" ;
+    rdfs:domain :Cluster ;
+    rdfs:range :ClusteringAlgorithm ;
+    rdfs:comment "The clustering algorithm that produced/maintains a cluster." .
+
+:usesFeatureExtraction a owl:ObjectProperty ;
+    rdfs:label "uses feature extraction" ;
+    rdfs:domain :ClusteringAlgorithm ;
+    rdfs:range :FeatureExtraction ;
+    rdfs:comment "The feature-extraction step feeding the clustering algorithm." .
+
+:feedsInto a owl:ObjectProperty ;
+    rdfs:label "feeds into" ;
+    rdfs:comment "Generic data-flow relation between pipeline stages/components (e.g. FeatureExtraction feeds into ClusteringAlgorithm). Drawn from the arrow semantics of Invoice Item Analysis.docx and ML ARCHITECTURE.docx." .
+
+:hasInput a owl:ObjectProperty ;
+    rdfs:label "has input" ;
+    rdfs:domain :MLModel ;
+    rdfs:comment "An input consumed by an ML model ('ML modal inputs' in ML ARCHITECTURE.docx)." .
+
+:hasOutput a owl:ObjectProperty ;
+    rdfs:label "has output" ;
+    rdfs:domain :MLModel ;
+    rdfs:comment "An output produced by an ML model ('ML modal outputs' in ML ARCHITECTURE.docx)." .
+
+:managesCluster a owl:ObjectProperty ;
+    rdfs:label "manages cluster" ;
+    rdfs:domain :AdminPanel ;
+    rdfs:range :Cluster ;
+    rdfs:comment "Human oversight of cluster assignments via the Admin Panel." .
+
+:producedByOCR a owl:ObjectProperty ;
+    rdfs:label "produced by OCR" ;
+    rdfs:subPropertyOf prov:wasGeneratedBy ;
+    rdfs:domain :CommercialDocument ;
+    rdfs:range :OCRExtraction ;
+    rdfs:comment "Links an OCR-extracted document to the extraction activity that produced it." .
+
+:hostedOn a owl:ObjectProperty ;
+    rdfs:label "hosted on" ;
+    rdfs:domain :API ;
+    rdfs:range :Server ;
+    rdfs:comment "The server an API/service runs on (annex section 6 hardware to sections 1-5 services)." .
+
+:coversRegion a owl:ObjectProperty ;
+    rdfs:label "covers region" ;
+    rdfs:domain :Merchant ;
+    rdfs:range :GeographicRegion ;
+    rdfs:comment "Associates a merchant/item with a geography for relationship/geo plotting (IMG_2416.jpeg vision notes)." .
+
+:concernsVehicle a owl:ObjectProperty ;
+    rdfs:label "concerns vehicle" ;
+    rdfs:domain :CommercialDocument ; rdfs:range :Vehicle ;
+    rdfs:comment "The vehicle a document concerns (automotive-service invoices)." .
+
+## --- Parties & cross-document links (integrated from procurement.ttl) ---
+
+:hasSupplier a owl:ObjectProperty ; rdfs:label "has supplier" ;
+    rdfs:domain :Invoice ; rdfs:range schema:Organization ; owl:equivalentProperty proc:hasSupplier .
+:hasBuyer a owl:ObjectProperty ; rdfs:label "has buyer" ;
+    rdfs:domain :Invoice ; rdfs:range schema:Organization ; owl:equivalentProperty proc:hasBuyer .
+:hasVendor a owl:ObjectProperty ; rdfs:label "has vendor" ;
+    rdfs:domain :PurchaseOrder ; rdfs:range schema:Organization ; owl:equivalentProperty proc:hasVendor .
+:hasRequestor a owl:ObjectProperty ; rdfs:label "has requestor" ;
+    rdfs:domain :PurchaseOrder ; rdfs:range schema:Organization ; owl:equivalentProperty proc:hasRequestor .
+:hasPayer a owl:ObjectProperty ; rdfs:label "has payer" ;
+    rdfs:domain :PaymentAdvice ; rdfs:range schema:Organization ; owl:equivalentProperty proc:hasPayer .
+:hasPayee a owl:ObjectProperty ; rdfs:label "has payee" ;
+    rdfs:domain :PaymentAdvice ; rdfs:range schema:Organization ; owl:equivalentProperty proc:hasPayee .
+:hasShipper a owl:ObjectProperty ; rdfs:label "has shipper" ;
+    rdfs:domain :DeliveryNote ; rdfs:range schema:Organization ; owl:equivalentProperty proc:hasShipper .
+:hasRecipient a owl:ObjectProperty ; rdfs:label "has recipient" ;
+    rdfs:domain :DeliveryNote ; rdfs:range schema:Organization ; owl:equivalentProperty proc:hasRecipient .
+:hasBankAccount a owl:ObjectProperty ; rdfs:label "has bank account" ;
+    rdfs:domain :PaymentAdvice ; rdfs:range :BankAccount ; owl:equivalentProperty proc:hasBankAccount .
+:hasContactPerson a owl:ObjectProperty ; rdfs:label "has contact person" ;
+    rdfs:domain :CommercialDocument ; rdfs:range :ContactPerson ; owl:equivalentProperty proc:hasContactPerson .
+:hasPostalAddress a owl:ObjectProperty ; rdfs:label "has postal address" ;
+    rdfs:domain schema:Organization ; rdfs:range schema:PostalAddress ; owl:equivalentProperty proc:hasAddress ;
+    rdfs:comment "Structured address of a party (reuses schema:PostalAddress; proc:street/city/postalCode/country map to schema:streetAddress/addressLocality/postalCode/addressCountry)." .
+
+:basedOnPurchaseOrder a owl:ObjectProperty ; rdfs:label "based on purchase order" ;
+    rdfs:domain :Invoice ; rdfs:range :PurchaseOrder ; owl:equivalentProperty proc:basedOnPurchaseOrder ;
+    rdfs:comment "Links an invoice to the purchase order it is based on." .
+:fulfillsPurchaseOrder a owl:ObjectProperty ; rdfs:label "fulfills purchase order" ;
+    rdfs:domain :DeliveryNote ; rdfs:range :PurchaseOrder ; owl:equivalentProperty proc:fulfillsPurchaseOrder ;
+    rdfs:comment "Links a delivery note to the purchase order it fulfils." .
+:settlesInvoice a owl:ObjectProperty ; rdfs:label "settles invoice" ;
+    rdfs:domain :PaymentAdvice ; rdfs:range :Invoice ; owl:equivalentProperty proc:settlesInvoice ;
+    rdfs:comment "Links a payment advice to the invoice it settles." .
+
+##########################################################################
+## Datatype properties (attributes)
+##########################################################################
+
+## Document-level (declared on :CommercialDocument / :Receipt)
+:hasCheckoutId a owl:DatatypeProperty ;
+    rdfs:label "has checkout id" ;
+    rdfs:domain :Receipt ; rdfs:range xsd:string .
+
+:hasInvoiceDate a owl:DatatypeProperty ;
+    rdfs:label "has invoice date" ;
+    owl:equivalentProperty proc:issueDate ;
+    rdfs:domain :CommercialDocument ; rdfs:range xsd:date ;
+    rdfs:comment "Issue/invoice date (OCR-extracted InvoiceDate, annex section 3; = proc:issueDate)." .
+
+:hasTotalAmount a owl:DatatypeProperty ;
+    rdfs:label "has total amount" ;
+    rdfs:domain :CommercialDocument ; rdfs:range xsd:decimal ;
+    rdfs:comment "Document total (annex 'total' / OCR 'TotalAmount')." .
+
+:createdOn a owl:DatatypeProperty ;
+    rdfs:label "created on" ;
+    rdfs:domain :CommercialDocument ; rdfs:range xsd:dateTime ;
+    rdfs:comment "Creation timestamp (annex createdOn)." .
+
+:updatedOn a owl:DatatypeProperty ;
+    rdfs:label "updated on" ;
+    rdfs:domain :CommercialDocument ; rdfs:range xsd:dateTime ;
+    rdfs:comment "Last update timestamp (annex updatedOn)." .
+
+## LineItem
+:hasItemId a owl:DatatypeProperty ;
+    rdfs:label "has item id" ;
+    rdfs:domain :LineItem ; rdfs:range xsd:string ;
+    rdfs:comment "checkoutItemId / itemId (annex)." .
+
+:hasItemName a owl:DatatypeProperty ;
+    rdfs:label "has item name" ;
+    owl:equivalentProperty schema:name ;
+    rdfs:domain :LineItem ; rdfs:range xsd:string .
+
+:hasUnitPrice a owl:DatatypeProperty ;
+    rdfs:label "has unit price" ;
+    owl:equivalentProperty schema:price, proc:unitPrice ;
+    rdfs:domain :LineItem ; rdfs:range xsd:decimal .
+
+:hasQuantity a owl:DatatypeProperty ;
+    rdfs:label "has quantity" ;
+    owl:equivalentProperty proc:quantity ;
+    rdfs:domain :LineItem ; rdfs:range xsd:decimal .
+
+:hasSubTotal a owl:DatatypeProperty ;
+    rdfs:label "has subtotal" ;
+    owl:equivalentProperty proc:lineNetAmount ;
+    rdfs:domain :LineItem ; rdfs:range xsd:decimal .
+
+:hasDescription a owl:DatatypeProperty ;
+    rdfs:label "has description" ;
+    owl:equivalentProperty schema:description, proc:itemDescription ;
+    rdfs:domain :LineItem ; rdfs:range xsd:string .
+
+:hasUnit a owl:DatatypeProperty ;
+    rdfs:label "unit" ;
+    owl:equivalentProperty proc:unit ;
+    rdfs:domain :LineItem ; rdfs:range xsd:string ;
+    rdfs:comment "Unit of measure (uom in invoice1_schema.json)." .
+
+:hasBatchNumber a owl:DatatypeProperty ;
+    rdfs:label "batch number" ;
+    owl:equivalentProperty proc:batchNumber ;
+    rdfs:domain :LineItem ; rdfs:range xsd:string .
+
+## Biller / Merchant / Organization
+:hasPartyName a owl:DatatypeProperty ;
+    rdfs:label "has party name" ;
+    owl:equivalentProperty schema:name, proc:orgName ;
+    rdfs:domain schema:Organization ; rdfs:range xsd:string ;
+    rdfs:comment "Name of a biller/merchant/organisation (annex biller.name / merchant name / proc:orgName)." .
+
+:hasPartyId a owl:DatatypeProperty ;
+    rdfs:label "has party id" ;
+    rdfs:domain schema:Organization ; rdfs:range xsd:string ;
+    rdfs:comment "biller.id / merchantId (annex)." .
+
+:hasBillerType a owl:DatatypeProperty ;
+    rdfs:label "has biller type" ;
+    rdfs:domain :Biller ; rdfs:range xsd:string ;
+    rdfs:comment "billerType, e.g. MERCHANT (annex)." .
+
+:hasTaxId a owl:DatatypeProperty ;
+    rdfs:label "tax id" ;
+    owl:equivalentProperty proc:taxId ;
+    rdfs:domain schema:Organization ; rdfs:range xsd:string ;
+    rdfs:comment "Tax/VAT registration (KRA PIN in Kenya); relates to eTIMS." .
+
+## Cluster
+:hasClusterId a owl:DatatypeProperty ;
+    rdfs:label "has cluster id" ;
+    rdfs:domain :Cluster ; rdfs:range xsd:string .
+
+:hasAveragePrice a owl:DatatypeProperty ;
+    rdfs:label "has average price" ;
+    rdfs:domain :Cluster ; rdfs:range xsd:decimal ;
+    rdfs:comment "NewClusterAveragePrice recalculated on submission (annex section 2); computed at query time in the live DB." .
+
+## Anomaly
+:hasAnomalyCode a owl:DatatypeProperty ;
+    rdfs:label "has anomaly code" ;
+    rdfs:domain :Anomaly ; rdfs:range xsd:string ;
+    rdfs:comment "e.g. 1001, 1002 (annex)." .
+
+:hasAnomalyDescription a owl:DatatypeProperty ;
+    rdfs:label "has anomaly description" ;
+    rdfs:domain :Anomaly ; rdfs:range xsd:string ;
+    rdfs:comment "e.g. 'Price anomalies', 'Product lifetime anomalies' (annex)." .
+
+## Recommendation term
+:hasTermCode a owl:DatatypeProperty ;
+    rdfs:label "has term code" ;
+    rdfs:domain :RecommendationTerm ; rdfs:range xsd:string ;
+    rdfs:comment "e.g. 2001, 2002 (annex)." .
+
+:hasTermValue a owl:DatatypeProperty ;
+    rdfs:label "has term value" ;
+    rdfs:domain :RecommendationTerm ; rdfs:range xsd:string ;
+    rdfs:comment "Recommended price or merchant name (annex)." .
+
+:hasTermDescription a owl:DatatypeProperty ;
+    rdfs:label "has term description" ;
+    rdfs:domain :RecommendationTerm ; rdfs:range xsd:string ;
+    rdfs:comment "e.g. 'Recommended Price', 'Recommended Merchant' (annex)." .
+
+## eTIMS product
+:hasProductName a owl:DatatypeProperty ;
+    rdfs:label "has product name" ;
+    rdfs:domain :EtimsProduct ; rdfs:range xsd:string .
+
+:hasProductNumber a owl:DatatypeProperty ;
+    rdfs:label "has product number" ;
+    rdfs:domain :EtimsProduct ; rdfs:range xsd:string .
+
+:hasBrand a owl:DatatypeProperty ;
+    rdfs:label "has brand" ;
+    rdfs:domain :EtimsProduct ; rdfs:range xsd:string .
+
+## User / auth
+:hasUsername a owl:DatatypeProperty ;
+    rdfs:label "has username" ;
+    rdfs:domain :User ; rdfs:range xsd:string .
+
+## Server (hardware, annex section 6)
+:hasServerPurpose a owl:DatatypeProperty ;
+    rdfs:label "has server purpose" ;
+    rdfs:domain :Server ; rdfs:range xsd:string .
+
+:hasOperatingSystem a owl:DatatypeProperty ;
+    rdfs:label "has operating system" ;
+    rdfs:domain :Server ; rdfs:range xsd:string .
+
+:hasCpuSpec a owl:DatatypeProperty ;
+    rdfs:label "has CPU spec" ;
+    rdfs:domain :Server ; rdfs:range xsd:string .
+
+:hasGpuSpec a owl:DatatypeProperty ;
+    rdfs:label "has GPU spec" ;
+    rdfs:domain :Server ; rdfs:range xsd:string .
+
+:hasStorageSpec a owl:DatatypeProperty ;
+    rdfs:label "has storage spec" ;
+    rdfs:domain :Server ; rdfs:range xsd:string .
+
+## Shared financial — currency (procurement-integrated)
+:hasCurrency a owl:DatatypeProperty ;
+    rdfs:label "currency" ;
+    owl:equivalentProperty proc:currency ;
+    rdfs:range xsd:string ;
+    rdfs:comment "ISO 4217 currency code (KES for the Malipo/Kenya context). Applies to any monetary document; domain intentionally open." .
+
+## Supplier invoice — financials & terms (procurement-integrated)
+:hasInvoiceNumber a owl:DatatypeProperty ; rdfs:label "invoice number" ;
+    rdfs:domain :Invoice ; rdfs:range xsd:string ; owl:equivalentProperty proc:invoiceNumber .
+:hasDueDate a owl:DatatypeProperty ; rdfs:label "due date" ;
+    rdfs:domain :Invoice ; rdfs:range xsd:date ; owl:equivalentProperty proc:dueDate .
+:hasGrossAmount a owl:DatatypeProperty ; rdfs:label "gross amount" ;
+    rdfs:domain :CommercialDocument ; rdfs:range xsd:decimal ; owl:equivalentProperty proc:grossAmount .
+:hasNetAmount a owl:DatatypeProperty ; rdfs:label "net amount" ;
+    rdfs:domain :CommercialDocument ; rdfs:range xsd:decimal ; owl:equivalentProperty proc:netAmount .
+:hasInvoiceStatus a owl:DatatypeProperty ; rdfs:label "invoice status" ;
+    rdfs:domain :Invoice ; rdfs:range skos:Concept ;
+    rdfs:comment "SKOS concept in :InvoiceStatusScheme (issued | paid). cf. proc:invoiceStatus." .
+:hasLatePaymentPenaltyPercent a owl:DatatypeProperty ; rdfs:label "late payment penalty percent" ;
+    rdfs:domain :Invoice ; rdfs:range xsd:decimal ; owl:equivalentProperty proc:latePaymentPenaltyPercent .
+:hasEarlyPaymentDiscountPercent a owl:DatatypeProperty ; rdfs:label "early payment discount percent" ;
+    rdfs:range xsd:decimal ; owl:equivalentProperty proc:earlyPaymentDiscountPercent .
+:hasEarlyPaymentDiscountDays a owl:DatatypeProperty ; rdfs:label "early payment discount days" ;
+    rdfs:range xsd:integer ; owl:equivalentProperty proc:earlyPaymentDiscountDays .
+:hasWarrantyMonths a owl:DatatypeProperty ; rdfs:label "warranty months" ;
+    rdfs:range xsd:integer ; owl:equivalentProperty proc:warrantyMonths .
+:hasCostCenter a owl:DatatypeProperty ; rdfs:label "cost center" ;
+    rdfs:range xsd:string ; owl:equivalentProperty proc:costCenter .
+
+## Purchase order (procurement-integrated)
+:hasPoNumber a owl:DatatypeProperty ; rdfs:label "PO number" ;
+    rdfs:domain :PurchaseOrder ; rdfs:range xsd:string ; owl:equivalentProperty proc:poNumber .
+:hasOrderDate a owl:DatatypeProperty ; rdfs:label "order date" ;
+    rdfs:domain :PurchaseOrder ; rdfs:range xsd:date ; owl:equivalentProperty proc:orderDate .
+:hasRequestedDeliveryDate a owl:DatatypeProperty ; rdfs:label "requested delivery date" ;
+    rdfs:domain :PurchaseOrder ; rdfs:range xsd:date ; owl:equivalentProperty proc:requestedDeliveryDate .
+:hasTotalValue a owl:DatatypeProperty ; rdfs:label "total value" ;
+    rdfs:domain :PurchaseOrder ; rdfs:range xsd:decimal ; owl:equivalentProperty proc:totalValue .
+:hasPurchaseOrderStatus a owl:DatatypeProperty ; rdfs:label "purchase order status" ;
+    rdfs:domain :PurchaseOrder ; rdfs:range skos:Concept ;
+    rdfs:comment "SKOS concept in :PurchaseOrderStatusScheme (open | partial | closed). cf. proc:purchaseOrderStatus." .
+:hasApprovedBy a owl:DatatypeProperty ; rdfs:label "approved by" ;
+    rdfs:domain :PurchaseOrder ; rdfs:range xsd:string ; owl:equivalentProperty proc:approvedBy .
+:hasApprovalDate a owl:DatatypeProperty ; rdfs:label "approval date" ;
+    rdfs:domain :PurchaseOrder ; rdfs:range xsd:date ; owl:equivalentProperty proc:approvalDate .
+
+## Payment advice (procurement-integrated)
+:hasAdviceNumber a owl:DatatypeProperty ; rdfs:label "advice number" ;
+    rdfs:domain :PaymentAdvice ; rdfs:range xsd:string ; owl:equivalentProperty proc:adviceNumber .
+:hasPaymentDate a owl:DatatypeProperty ; rdfs:label "payment date" ;
+    rdfs:domain :PaymentAdvice ; rdfs:range xsd:date ; owl:equivalentProperty proc:paymentDate .
+:hasPaymentAmount a owl:DatatypeProperty ; rdfs:label "payment amount" ;
+    rdfs:domain :PaymentAdvice ; rdfs:range xsd:decimal ; owl:equivalentProperty proc:paymentAmount .
+:hasPaymentMethod a owl:DatatypeProperty ; rdfs:label "payment method" ;
+    rdfs:domain :PaymentAdvice ; rdfs:range xsd:string ; owl:equivalentProperty proc:paymentMethod .
+:hasPaymentAdviceStatus a owl:DatatypeProperty ; rdfs:label "payment advice status" ;
+    rdfs:domain :PaymentAdvice ; rdfs:range skos:Concept ;
+    rdfs:comment "SKOS concept in :PaymentAdviceStatusScheme (settled). cf. proc:paymentAdviceStatus." .
+
+## Delivery note (procurement-integrated)
+:hasDeliveryNoteNumber a owl:DatatypeProperty ; rdfs:label "delivery note number" ;
+    rdfs:domain :DeliveryNote ; rdfs:range xsd:string ; owl:equivalentProperty proc:deliveryNoteNumber .
+:hasDeliveryDate a owl:DatatypeProperty ; rdfs:label "delivery date" ;
+    rdfs:domain :DeliveryNote ; rdfs:range xsd:date ; owl:equivalentProperty proc:deliveryDate .
+:hasCarrier a owl:DatatypeProperty ; rdfs:label "carrier" ;
+    rdfs:domain :DeliveryNote ; rdfs:range xsd:string ; owl:equivalentProperty proc:carrier .
+:hasTrackingNumber a owl:DatatypeProperty ; rdfs:label "tracking number" ;
+    rdfs:domain :DeliveryNote ; rdfs:range xsd:string ; owl:equivalentProperty proc:trackingNumber .
+:hasDeliveryStatus a owl:DatatypeProperty ; rdfs:label "delivery status" ;
+    rdfs:domain :DeliveryNote ; rdfs:range skos:Concept ;
+    rdfs:comment "SKOS concept in :DeliveryStatusScheme (pending | delivered | returned). cf. proc:deliveryStatus." .
+:hasDeliveryLocation a owl:DatatypeProperty ; rdfs:label "delivery location" ;
+    rdfs:domain :DeliveryNote ; rdfs:range xsd:string ; owl:equivalentProperty proc:deliveryLocation .
+
+## Bank account (procurement-integrated)
+:hasIban a owl:DatatypeProperty ; rdfs:label "IBAN" ;
+    rdfs:domain :BankAccount ; rdfs:range xsd:string ; owl:equivalentProperty proc:iban .
+:hasBic a owl:DatatypeProperty ; rdfs:label "BIC" ;
+    rdfs:domain :BankAccount ; rdfs:range xsd:string ; owl:equivalentProperty proc:bic .
+:hasBankName a owl:DatatypeProperty ; rdfs:label "bank name" ;
+    rdfs:domain :BankAccount ; rdfs:range xsd:string ; owl:equivalentProperty proc:bankName .
+:hasAccountHolder a owl:DatatypeProperty ; rdfs:label "account holder" ;
+    rdfs:domain :BankAccount ; rdfs:range xsd:string ; owl:equivalentProperty proc:accountHolder .
+
+## Contact person (procurement-integrated; name/phone reuse schema.org)
+:hasContactRole a owl:DatatypeProperty ; rdfs:label "contact role" ;
+    rdfs:domain :ContactPerson ; rdfs:range xsd:string ; owl:equivalentProperty proc:contactRole .
+
+##########################################################################
+## Tax (modeled locally on the UBL / EN 16931 e-invoicing standard --
+## no direct external RDF vocabulary covers tax with enough structure).
+##
+## NOTE: the current source documents do NOT break out tax lines. The
+## eTIMS integration (Kenya electronic Tax Invoice Management System)
+## implies a VAT context, so this hook is provided ahead of need: attach
+## :TaxDetail at the line-item level (preferred) and/or as a document-level
+## rollup. Populate in the A-Box only when a source document carries tax.
+##########################################################################
+
+:TaxDetail a owl:Class ;
+    rdfs:label "Tax detail" ;
+    rdfs:comment "Tax breakdown for a taxable amount, modeled on the UBL/EN16931 TaxSubtotal structure. Provided as a schema hook for the eTIMS/VAT context; not yet grounded in a source document that itemizes tax." .
+
+:hasTaxDetail a owl:ObjectProperty ;
+    rdfs:label "has tax detail" ;
+    rdfs:range :TaxDetail ;
+    rdfs:comment "Attach a tax detail to a :LineItem (preferred, per-line rates) and/or to a :CommercialDocument (document-level rollup). Domain intentionally left open across :LineItem and :CommercialDocument." .
+
+:taxableAmount a owl:DatatypeProperty ;
+    rdfs:label "taxable amount" ;
+    rdfs:domain :TaxDetail ; rdfs:range xsd:decimal ;
+    rdfs:comment "The base amount on which tax is calculated." .
+
+:taxAmount a owl:DatatypeProperty ;
+    rdfs:label "tax amount" ;
+    owl:equivalentProperty proc:taxAmount ;
+    rdfs:domain :TaxDetail ; rdfs:range xsd:decimal ;
+    rdfs:comment "The calculated tax owed on the taxable amount (= proc:taxAmount, which proc attaches at document level)." .
+
+:taxRate a owl:DatatypeProperty ;
+    rdfs:label "tax rate" ;
+    rdfs:domain :TaxDetail ; rdfs:range xsd:decimal ;
+    rdfs:comment "The tax rate as a percentage (e.g. 16.0 for Kenya standard VAT)." .
+
+:taxCategory a owl:DatatypeProperty ;
+    rdfs:label "tax category" ;
+    rdfs:domain :TaxDetail ; rdfs:range skos:Concept ;
+    rdfs:comment "SKOS concept in :TaxCategoryScheme (standard | reduced | exempt | zero-rated)." .
+
+:taxScheme a owl:DatatypeProperty ;
+    rdfs:label "tax scheme" ;
+    rdfs:domain :TaxDetail ; rdfs:range skos:Concept ;
+    rdfs:comment "SKOS concept in :TaxSchemeScheme (VAT | GST | Sales Tax). VAT for the eTIMS context." .
+
+##########################################################################
+## Supplementary terms grounded in the IMPLEMENTATION (MALIPO.GenAI repo)
+## — the API view-models (CheckoutVm/VehicleVm/CheckoutItemVm) and the OCR
+## target schema (invoice1_schema.json) carry structure that the thin DB
+## schema flattens into the Checkouts.CheckoutData JSON blob. Modeling it
+## here lets the KG re-expose that lost structure. See KG-DB-mapping.md.
+##########################################################################
+
+:Vehicle a owl:Class ;
+    rdfs:label "Vehicle" ;
+    rdfs:subClassOf schema:Vehicle ;
+    rdfs:comment "The vehicle an automotive-service invoice concerns. From VehicleVm in the API and the 'vehicle' object of invoice1_schema.json (the OCR extraction target). Lives inside CheckoutData today; not a DB table." .
+
+:hasRegistrationNumber a owl:DatatypeProperty ; rdfs:label "registration number" ; rdfs:domain :Vehicle ; rdfs:range xsd:string .
+:hasMake a owl:DatatypeProperty ; rdfs:label "make" ; rdfs:domain :Vehicle ; rdfs:range xsd:string .
+:hasModel a owl:DatatypeProperty ; rdfs:label "model" ; rdfs:domain :Vehicle ; rdfs:range xsd:string .
+:hasVehicleType a owl:DatatypeProperty ; rdfs:label "vehicle type" ; rdfs:domain :Vehicle ; rdfs:range xsd:string .
+:hasChassisNumber a owl:DatatypeProperty ; rdfs:label "chassis number" ; rdfs:domain :Vehicle ; rdfs:range xsd:string .
+:hasEngineNumber a owl:DatatypeProperty ; rdfs:label "engine number" ; rdfs:domain :Vehicle ; rdfs:range xsd:string .
+:hasMileage a owl:DatatypeProperty ; rdfs:label "mileage" ; rdfs:domain :Vehicle ; rdfs:range xsd:decimal .
+:hasYearOfManufacture a owl:DatatypeProperty ; rdfs:label "year of manufacture" ; rdfs:domain :Vehicle ; rdfs:range xsd:gYear .
+
+## Invoice-level financials (CheckoutVm: VAT / Labour / DiscountPercent / Total)
+:hasVAT a owl:DatatypeProperty ; rdfs:label "has VAT" ; rdfs:domain :CommercialDocument ; rdfs:range xsd:decimal ;
+    rdfs:comment "Document VAT amount (CheckoutVm.VAT). Grounds the :TaxDetail hook in real data." .
+:hasLabour a owl:DatatypeProperty ; rdfs:label "has labour" ; rdfs:domain :Receipt ; rdfs:range xsd:decimal .
+:hasDiscountPercent a owl:DatatypeProperty ; rdfs:label "has discount percent" ; rdfs:domain :CommercialDocument ; rdfs:range xsd:decimal .
+
+## Item last-order-date — the input to the lifetime anomaly (flag 1002)
+:hasLastOrderDate a owl:DatatypeProperty ; rdfs:label "last order date" ; rdfs:domain :LineItem ; rdfs:range xsd:date ;
+    rdfs:comment "CheckoutItemVm.LastOrderDate; DaysSinceLastOrder derived from it drives the 1002 lifetime anomaly." .
+
+## Item transaction date — when this line item was purchased (ClusterItems.CheckoutDate)
+:hasCheckoutDate a owl:DatatypeProperty ; rdfs:label "checkout date" ; rdfs:domain :LineItem ; rdfs:range xsd:dateTime ;
+    rdfs:comment "ClusterItems.CheckoutDate — the transaction timestamp of this line item (denormalized onto the item row). Item-level, distinct from the document-level :hasInvoiceDate." .
+
+## Cluster business code + active flag (Clusters table) + recommendation relevance
+:hasClusterCode a owl:DatatypeProperty ; rdfs:label "cluster code" ; rdfs:domain :Cluster ; rdfs:range xsd:string ;
+    rdfs:comment "Clusters.ClusterCode (DB int, auto-increment), displayed formatted as e.g. C00001." .
+:isActive a owl:DatatypeProperty ; rdfs:label "is active" ; rdfs:domain :Cluster ; rdfs:range xsd:boolean ;
+    rdfs:comment "Clusters.IsActive." .
+:hasRelevanceScore a owl:DatatypeProperty ; rdfs:label "relevance score" ; rdfs:domain :Recommendation ; rdfs:range xsd:decimal ;
+    rdfs:comment "Hybrid name-similarity score behind a cluster recommendation (RecommendedClusterVm.RelevanceScore)." .
+
+##########################################################################
+## External alignment to procurement.ttl (https://kg.example/procurement#)
+## Mappings not already asserted inline above. owl:equivalentClass /
+## owl:equivalentProperty = exact; skos:closeMatch = closely related but not
+## asserted identical (kept weaker where the two models genuinely differ).
+## proc:street/city/postalCode/country are mapped to schema.org native
+## address properties, which :hasPostalAddress ranges over.
+##########################################################################
+
+:Receipt       skos:closeMatch proc:Invoice .   # our checkout receipt vs a supplier invoice — related, not identical
+proc:street      owl:equivalentProperty schema:streetAddress .
+proc:city        owl:equivalentProperty schema:addressLocality .
+proc:postalCode  owl:equivalentProperty schema:postalCode .
+proc:country     owl:equivalentProperty schema:addressCountry .
+proc:personName  owl:equivalentProperty schema:name .
+proc:contactPhone owl:equivalentProperty schema:telephone .
+# proc:invoiceId / proc:poId / proc:adviceId / proc:deliveryNoteId are document
+# identifiers represented in Malipo as the individual's IRI (and :hasCheckoutId
+# for receipts), not as separate datatype properties.
+
+##########################################################################
+## Annotation properties — KG tier, implementation status, DB origin.
+## These make the T-Box self-documenting about which tier each concept
+## belongs to and whether the live code persists it. See KG-DB-mapping.md.
+##########################################################################
+
+:kgTier a owl:AnnotationProperty ; rdfs:label "KG tier" ;
+    rdfs:comment "tier-2-reference (materialized in KG) | tier-3-virtual (stays in DB, exposed via R2RML) | tier-1-only (schema concept, no instances yet)." .
+:implementationStatus a owl:AnnotationProperty ; rdfs:label "implementation status" ;
+    rdfs:comment "implemented | partial | spec-only — does the live MALIPO.GenAI code persist/produce this today." .
+:dbSource a owl:AnnotationProperty ; rdfs:label "database source" ;
+    rdfs:comment "MySQL table/column or CheckoutData JSON path that supplies instances, if any." .
+
+## --- tier / status / source assertions on the key classes ---
+:CommercialDocument :kgTier "tier-1-only"    ; :implementationStatus "partial"     ; :dbSource "abstract superclass; instances come via its subtypes" .
+:Receipt      :kgTier "tier-3-virtual"   ; :implementationStatus "partial"     ; :dbSource "Checkouts.CheckoutData (JSON blob; only Id + blob are columns)" .
+:Invoice      :kgTier "tier-2-reference" ; :implementationStatus "spec-only"   ; :dbSource "supplier invoice; no DB backing (procurement-integrated)" .
+:PurchaseOrder :kgTier "tier-2-reference" ; :implementationStatus "spec-only"  ; :dbSource "no PO table (procurement-integrated)" .
+:DeliveryNote :kgTier "tier-2-reference" ; :implementationStatus "spec-only"   ; :dbSource "no delivery table (procurement-integrated)" .
+:PaymentAdvice :kgTier "tier-2-reference" ; :implementationStatus "spec-only"  ; :dbSource "no payment table (procurement-integrated)" .
+:BankAccount  :kgTier "tier-2-reference" ; :implementationStatus "spec-only"   ; :dbSource "procurement-integrated" .
+:ContactPerson :kgTier "tier-2-reference" ; :implementationStatus "spec-only"  ; :dbSource "free-text remarks (procurement-integrated)" .
+:LineItem     :kgTier "tier-3-virtual"   ; :implementationStatus "implemented" ; :dbSource "ClusterItems (Name, UnitPrice, CheckoutDate, ClusteredAt)" .
+:Cluster      :kgTier "tier-2-reference" ; :implementationStatus "implemented" ; :dbSource "Clusters (ClusterCode, IsActive); avg price + representative name derived at query time" .
+:BaseCluster  :kgTier "tier-2-reference" ; :implementationStatus "spec-only"   ; :dbSource "no explicit base-cluster concept in DB" .
+:Biller       :kgTier "tier-2-reference" ; :implementationStatus "partial"     ; :dbSource "CheckoutData.biller (JSON); no Billers table" .
+:Merchant     :kgTier "tier-2-reference" ; :implementationStatus "partial"     ; :dbSource "CheckoutData.merchant (JSON); no Merchants table in live MySQL" .
+:Vehicle      :kgTier "tier-2-reference" ; :implementationStatus "partial"     ; :dbSource "CheckoutData.vehicle (JSON); no Vehicles table" .
+:EtimsProduct :kgTier "tier-2-reference" ; :implementationStatus "spec-only"   ; :dbSource "eTIMS catalogue not integrated in code yet" .
+:Anomaly      :kgTier "tier-2-reference" ; :implementationStatus "implemented" ; :dbSource "computed per request (1001 IQR price, 1002 lifetime); not persisted" .
+:Recommendation :kgTier "tier-3-virtual" ; :implementationStatus "implemented" ; :dbSource "computed per request from cluster lowest-price; not persisted" .
+:RecommendationTerm :kgTier "tier-2-reference" ; :implementationStatus "partial" ; :dbSource "term codes 2001/2002 are a fixed vocabulary (SKOS)" .
+:User         :kgTier "tier-3-virtual"   ; :implementationStatus "implemented" ; :dbSource "Users (ASP.NET Identity)" .
+:Server       :kgTier "tier-2-reference" ; :implementationStatus "spec-only"   ; :dbSource "annex §6 hardware table; infra config, not DB" .
+:TaxDetail    :kgTier "tier-2-reference" ; :implementationStatus "partial"     ; :dbSource "CheckoutData VAT / per-item vatId (JSON); no tax table" .
+:GeographicRegion :kgTier "tier-2-reference" ; :implementationStatus "spec-only" ; :dbSource "roadmap (IMG_2416 geo-plot vision)" .

@@ -1,0 +1,92 @@
+@prefix rr:    <http://www.w3.org/ns/r2rml#> .
+@prefix rdf:   <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix xsd:   <http://www.w3.org/2001/XMLSchema#> .
+@prefix :      <http://example.org/ontology/malipo-insights#> .
+@prefix map:   <http://example.org/mapping/malipo#> .
+
+#
+# TIER 3 — VIRTUAL KNOWLEDGE GRAPH (R2RML)
+# Exposes the live MySQL schema (Checkouts, Clusters, ClusterItems) through
+# the malipo-insights ontology WITHOUT copying rows into a triplestore.
+# Load into an OBDA engine (Ontop) alongside the T-Box; SPARQL queries are
+# rewritten to SQL at run time, so transactional data is always current and
+# the triplestore never absorbs the per-receipt write/churn.
+#
+# IRI scheme: deterministic, derived from DB keys, so a virtualized row and
+# a materialized Tier-2 entity resolve to the SAME IRI and join cleanly.
+#   ClusterItem -> http://example.org/ontology/malipo-insights#item-{ClusterItemCode}
+#   Cluster     -> http://example.org/ontology/malipo-insights#cluster-{ClusterCode}
+#   Checkout    -> http://example.org/ontology/malipo-insights#checkout-{Id}
+#
+
+############################################################
+## Clusters  ->  :Cluster
+############################################################
+map:ClusterMap a rr:TriplesMap ;
+    rr:logicalTable [ rr:tableName "Clusters" ] ;
+    rr:subjectMap [
+        rr:template "http://example.org/ontology/malipo-insights#cluster-{ClusterCode}" ;
+        rr:class :Cluster
+    ] ;
+    rr:predicateObjectMap [ rr:predicate :hasClusterCode ;
+        rr:objectMap [ rr:column "ClusterCode" ; rr:datatype xsd:string ] ] ;
+    rr:predicateObjectMap [ rr:predicate :isActive ;
+        rr:objectMap [ rr:column "IsActive" ; rr:datatype xsd:boolean ] ] .
+
+############################################################
+## ClusterItems  ->  :LineItem  (the transactional observations)
+## Carries the item name, the observed unit price, and both the
+## purchase date and the clustering date. Joined to its Cluster and
+## its source Checkout by foreign key.
+############################################################
+map:ClusterItemMap a rr:TriplesMap ;
+    rr:logicalTable [ rr:tableName "ClusterItems" ] ;
+    rr:subjectMap [
+        rr:template "http://example.org/ontology/malipo-insights#item-{ClusterItemCode}" ;
+        rr:class :LineItem
+    ] ;
+    rr:predicateObjectMap [ rr:predicate :hasItemName ;
+        rr:objectMap [ rr:column "Name" ; rr:datatype xsd:string ] ] ;
+    rr:predicateObjectMap [ rr:predicate :hasUnitPrice ;
+        rr:objectMap [ rr:column "UnitPrice" ; rr:datatype xsd:decimal ] ] ;
+    rr:predicateObjectMap [ rr:predicate :hasCheckoutDate ;
+        rr:objectMap [ rr:column "CheckoutDate" ; rr:datatype xsd:dateTime ] ] ;
+    # assignment edge to the cluster (FK ClusterItems.ClusterId -> Clusters.Id)
+    rr:predicateObjectMap [ rr:predicate :assignedToCluster ;
+        rr:objectMap [
+            rr:joinCondition [ rr:child "ClusterId" ; rr:parent "Id" ] ;
+            rr:parentTriplesMap map:ClusterMap
+        ] ] .
+
+############################################################
+## Checkouts  ->  :Receipt
+## Only Id + CheckoutData (a JSON blob) are columns. The blob is where
+## merchant/biller/vehicle/VAT/line-item detail actually lives — see the
+## NOTE below: those are extracted into Tier-2 context, not surfaced here.
+############################################################
+map:CheckoutMap a rr:TriplesMap ;
+    rr:logicalTable [ rr:tableName "Checkouts" ] ;
+    rr:subjectMap [
+        rr:template "http://example.org/ontology/malipo-insights#checkout-{Id}" ;
+        rr:class :Receipt
+    ] ;
+    rr:predicateObjectMap [ rr:predicate :hasCheckoutId ;
+        rr:objectMap [ rr:column "Id" ; rr:datatype xsd:string ] ] ;
+    # a receipt has the line items whose CheckoutId FK points back to it
+    rr:predicateObjectMap [ rr:predicate :hasLineItem ;
+        rr:objectMap [
+            rr:joinCondition [ rr:child "Id" ; rr:parent "CheckoutId" ] ;
+            rr:parentTriplesMap map:ClusterItemMap
+        ] ] .
+
+#
+# NOTE — the contextual-enrichment boundary (the point of the KG):
+# Checkouts.CheckoutData is an opaque longtext JSON blob. Pure R2RML cannot
+# unpack it. The structure inside it (merchant, biller, vehicle, VAT,
+# per-line vatId/discount/uom, totals) is extracted by a small ETL/parse
+# step and emitted as Tier-2 context linked to :checkout-{Id} — e.g.
+# :hasBiller, :concernsVehicle, :hasVAT, :hasTaxDetail. That extraction is
+# where the KG adds information the relational schema threw away.
+# Options: (a) MySQL JSON_TABLE view + R2RML over the view, or
+#          (b) an Ontop "lens"/SQL view that projects JSON paths to columns.
+#

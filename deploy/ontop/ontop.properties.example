@@ -1,0 +1,21 @@
+# Ontop JDBC connection — COPY THIS FILE to `ontop.properties` and leave as-is
+# for the self-contained dev stack (db service in docker-compose.yml).
+# To point at an external DB instead, replace the values below.
+
+# --- Self-contained dev stack (default) ---
+jdbc.url=jdbc:mariadb://db:3306/malipo
+jdbc.user=ontop
+jdbc.password=ontoppass
+jdbc.driver=org.mariadb.jdbc.Driver
+
+# --- External / production DB (comment out the block above and fill these in) ---
+# jdbc.url=jdbc:mariadb://CHANGE_ME_DB_HOST:3306/malipo
+# jdbc.user=CHANGE_ME_DB_USER
+# jdbc.password=CHANGE_ME_DB_PASSWORD
+# jdbc.driver=org.mariadb.jdbc.Driver
+
+# Notes:
+# - Replace the schema name `malipo` if your database is named differently.
+# - For an external DB on the host machine (not another container), on Docker
+#   Desktop use host.docker.internal as the host; on Linux use the host IP.
+# - Keep the REAL ontop.properties out of version control (see .gitignore).

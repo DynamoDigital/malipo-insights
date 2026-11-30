@@ -1,0 +1,23 @@
+# Memory-tuned overlay for the 1 GB Oracle x86 Always-Free micro (VM.Standard.E2.1.Micro).
+# Use ONLY on the tiny VM, layered on top of the base compose:
+#   docker compose -f docker-compose.yml -f docker-compose.micro.yml up -d
+# Local dev (plenty of RAM) keeps using docker-compose.yml alone — untouched.
+
+services:
+  db:
+    # mysqld args: the biggest win is performance_schema=OFF (saves ~200-300MB),
+    # then a small InnoDB buffer pool. Valid for MariaDB 10.4.
+    command:
+      - --performance-schema=OFF
+      - --innodb-buffer-pool-size=64M
+      - --innodb-log-buffer-size=8M
+      - --key-buffer-size=8M
+      - --max-connections=20
+      - --skip-name-resolve
+
+  ontop:
+    # Cap the JVM so it can't try to grab a quarter of (missing) RAM.
+    # JAVA_TOOL_OPTIONS is read automatically by the JVM regardless of launcher.
+    # If Ontop still OOMs at startup, drop -Xmx to 320m; if it needs more, 448m.
+    environment:
+      JAVA_TOOL_OPTIONS: "-Xmx384m -Xms64m -XX:MaxMetaspaceSize=160m"

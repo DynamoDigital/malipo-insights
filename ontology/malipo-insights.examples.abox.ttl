@@ -1,0 +1,248 @@
+@prefix rdf:     <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix rdfs:    <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix owl:     <http://www.w3.org/2002/07/owl#> .
+@prefix xsd:     <http://www.w3.org/2001/XMLSchema#> .
+@prefix schema:  <https://schema.org/> .
+@prefix prov:    <http://www.w3.org/ns/prov#> .
+@prefix dcterms: <http://purl.org/dc/terms/> .
+@prefix foaf:    <http://xmlns.com/foaf/0.1/> .
+@prefix :        <http://example.org/ontology/malipo-insights#> .
+
+##
+## A-Box metadata — imports the T-Box schema
+##
+<http://example.org/ontology/malipo-insights-abox> a owl:Ontology ;
+    rdfs:label "Malipo Insights — Worked-Example Fixture (A-Box)" ;
+    rdfs:comment "NON-PRODUCTION FIXTURE. Individuals extracted from the worked examples in annex 1 (API payloads + hardware table), used to prove the T-Box expresses the real request/response shapes end-to-end. In production these transactional individuals are NOT hand-authored — they come from the MySQL DB via the Tier-3 R2RML mapping (mappings/malipo-r2rml.ttl). Durable reference/vocabulary individuals live in malipo-insights.reference.abox.ttl." ;
+    owl:imports <http://example.org/ontology/malipo-insights#> .
+
+##########################################################################
+## Source documents (provenance anchors)
+##########################################################################
+
+:src-annex a prov:Entity ;
+    rdfs:label "annex 1 — Technical description of the Software Application" ;
+    dcterms:title "annex 1-tech description of the soft. application.doc" ;
+    dcterms:creator "Link Datacenter for Data Exchange" ;
+    dcterms:source <file:///Users/I757135/Desktop/Personal/Jobs/Malipo/Malipo%20Insights/source-files/annex%201-tech%20description%20of%20the%20soft.%20application.doc> .
+
+##########################################################################
+## Parties
+##########################################################################
+
+:org-ldc a schema:Organization ;
+    rdfs:label "Link Datacenter for Data Exchange" ;
+    :hasPartyName "Link Datacenter for Data Exchange" ;
+    rdfs:comment "Solution provider; signatory (General Manager: Gamal Selim)." ;
+    prov:wasDerivedFrom :src-annex .
+
+:merchant-7QM90 a :Biller, :Merchant ;
+    rdfs:label "NAKURUPAY" ;
+    :hasPartyName "NAKURUPAY" ;
+    :hasPartyId "7QM90" ;
+    :hasBillerType "MERCHANT" ;
+    prov:wasDerivedFrom :src-annex .
+
+##########################################################################
+## Example 1 — Checkout V3VQ1
+## (Verification & Recommendation API §1  +  Submit New Invoice API §2)
+##########################################################################
+
+:invoice-V3VQ1 a :Receipt ;
+    rdfs:label "Checkout V3VQ1" ;
+    :hasCheckoutId "V3VQ1" ;
+    :createdOn "2024-10-31T16:21:48"^^xsd:dateTime ;
+    :updatedOn "2024-10-31T16:21:49"^^xsd:dateTime ;
+    :hasTotalAmount "87500"^^xsd:decimal ;
+    :hasBiller :merchant-7QM90 ;
+    :hasLineItem :item-8O604, :item-9A701 ;
+    prov:wasDerivedFrom :src-annex .
+
+## --- Line item: PLANNING APPLICATIONS ---
+:item-8O604 a :LineItem ;
+    rdfs:label "PLANNING APPLICATIONS" ;
+    :hasItemId "8O604" ;
+    :hasItemName "PLANNING APPLICATIONS" ;
+    :hasDescription "PLANNING APPLICATIONS" ;
+    :hasUnitPrice "27500"^^xsd:decimal ;
+    :hasQuantity 1 ;
+    :hasSubTotal "27500"^^xsd:decimal ;
+    :assignedToCluster :cluster-108 ;
+    :hasAnomaly :anomaly-8O604-1001, :anomaly-8O604-1002 ;
+    :hasRecommendation :recommendation-8O604 ;
+    prov:wasDerivedFrom :src-annex .
+
+:anomaly-8O604-1001 a :Anomaly ;
+    :hasAnomalyCode "1001" ;
+    :hasAnomalyDescription "Price anomalies" ;
+    prov:wasDerivedFrom :src-annex .
+
+:anomaly-8O604-1002 a :Anomaly ;
+    :hasAnomalyCode "1002" ;
+    :hasAnomalyDescription "Product lifetime anomalies" ;
+    prov:wasDerivedFrom :src-annex .
+
+:recommendation-8O604 a :Recommendation ;
+    rdfs:label "Recommendation for PLANNING APPLICATIONS" ;
+    :recommendsMerchant :merchant-7QM90 ;
+    :hasRecommendationTerm :recterm-8O604-2001, :recterm-8O604-2002 ;
+    prov:wasDerivedFrom :src-annex .
+
+:recterm-8O604-2001 a :RecommendationTerm ;
+    :hasTermCode "2001" ;
+    :hasTermValue "28000" ;
+    :hasTermDescription "Recommended Price" ;
+    prov:wasDerivedFrom :src-annex .
+
+:recterm-8O604-2002 a :RecommendationTerm ;
+    :hasTermCode "2002" ;
+    :hasTermValue "NAKURUPAY" ;
+    :hasTermDescription "Recommended Merchant" ;
+    prov:wasDerivedFrom :src-annex .
+
+## --- Line item: BUILDING PERMITS ---
+:item-9A701 a :LineItem ;
+    rdfs:label "BUILDING PERMITS" ;
+    :hasItemId "9A701" ;
+    :hasItemName "BUILDING PERMITS" ;
+    :hasDescription "BUILDING PERMITS" ;
+    :hasUnitPrice "30000"^^xsd:decimal ;
+    :hasQuantity 2 ;
+    :hasSubTotal "60000"^^xsd:decimal ;
+    :assignedToCluster :cluster-206 ;
+    :hasRecommendation :recommendation-9A701 ;
+    rdfs:comment "No anomaly flags in the §1 example response." ;
+    prov:wasDerivedFrom :src-annex .
+
+:recommendation-9A701 a :Recommendation ;
+    rdfs:label "Recommendation for BUILDING PERMITS" ;
+    :recommendsMerchant :merchant-7QM90 ;
+    :hasRecommendationTerm :recterm-9A701-2001, :recterm-9A701-2002 ;
+    prov:wasDerivedFrom :src-annex .
+
+:recterm-9A701-2001 a :RecommendationTerm ;
+    :hasTermCode "2001" ;
+    :hasTermValue "32000" ;
+    :hasTermDescription "Recommended Price" ;
+    prov:wasDerivedFrom :src-annex .
+
+:recterm-9A701-2002 a :RecommendationTerm ;
+    :hasTermCode "2002" ;
+    :hasTermValue "NAKURUPAY" ;
+    :hasTermDescription "Recommended Merchant" ;
+    prov:wasDerivedFrom :src-annex .
+
+## --- Clusters (assignment + recalculated average price, §2 example) ---
+:cluster-108 a :Cluster ;
+    rdfs:label "Cluster 108" ;
+    :hasClusterId "108" ;
+    :hasAveragePrice "27800"^^xsd:decimal ;
+    prov:wasDerivedFrom :src-annex .
+
+:cluster-206 a :Cluster ;
+    rdfs:label "Cluster 206" ;
+    :hasClusterId "206" ;
+    :hasAveragePrice "30500"^^xsd:decimal ;
+    prov:wasDerivedFrom :src-annex .
+
+##########################################################################
+## Example 2 — OCR-scanned invoice 12345 (Scanning Digital Invoice API §3)
+##########################################################################
+
+:ocr-12345 a :OCRExtraction ;
+    rdfs:label "OCR extraction of invoice 12345" ;
+    prov:wasDerivedFrom :src-annex .
+
+:merchant-ABCCorp a :Merchant ;
+    rdfs:label "ABC Corp" ;
+    :hasPartyName "ABC Corp" ;
+    prov:wasDerivedFrom :src-annex .
+
+:invoice-12345 a :Receipt ;
+    rdfs:label "Invoice 12345 (OCR)" ;
+    :hasCheckoutId "12345" ;
+    :hasInvoiceDate "2025-01-10"^^xsd:date ;
+    :hasTotalAmount "1500"^^xsd:decimal ;
+    :hasBiller :merchant-ABCCorp ;
+    :hasLineItem :item-12345-laptop, :item-12345-mouse ;
+    :producedByOCR :ocr-12345 ;
+    prov:wasDerivedFrom :src-annex .
+
+:item-12345-laptop a :LineItem ;
+    rdfs:label "Laptop" ;
+    :hasItemName "Laptop" ;
+    :hasUnitPrice "1200.00"^^xsd:decimal ;
+    :hasQuantity 2 ;
+    :hasSubTotal "2400.00"^^xsd:decimal ;
+    prov:wasDerivedFrom :src-annex .
+
+:item-12345-mouse a :LineItem ;
+    rdfs:label "Mouse" ;
+    :hasItemName "Mouse" ;
+    :hasUnitPrice "50.00"^^xsd:decimal ;
+    :hasQuantity 1 ;
+    :hasSubTotal "50.00"^^xsd:decimal ;
+    prov:wasDerivedFrom :src-annex .
+
+##########################################################################
+## Example 3 — Merchant Recommendation API (§4): item name -> merchant
+##########################################################################
+
+:merchant-TechWorld a :Merchant ;
+    rdfs:label "TechWorld" ; :hasPartyName "TechWorld" ;
+    prov:wasDerivedFrom :src-annex .
+
+:merchant-FurniHome a :Merchant ;
+    rdfs:label "FurniHome" ; :hasPartyName "FurniHome" ;
+    prov:wasDerivedFrom :src-annex .
+
+:item-wireless-mouse a :LineItem ;
+    rdfs:label "Wireless Mouse" ;
+    :hasItemName "Wireless Mouse" ;
+    :hasRecommendation :recommendation-wireless-mouse ;
+    prov:wasDerivedFrom :src-annex .
+
+:recommendation-wireless-mouse a :Recommendation ;
+    :recommendsMerchant :merchant-TechWorld ;
+    prov:wasDerivedFrom :src-annex .
+
+:item-office-chair a :LineItem ;
+    rdfs:label "Office Chair" ;
+    :hasItemName "Office Chair" ;
+    :hasRecommendation :recommendation-office-chair ;
+    prov:wasDerivedFrom :src-annex .
+
+:recommendation-office-chair a :Recommendation ;
+    :recommendsMerchant :merchant-FurniHome ;
+    prov:wasDerivedFrom :src-annex .
+
+##########################################################################
+## Hardware (annex §6 Hardware Requirements table)
+##########################################################################
+
+:server-app a :ApplicationServer ;
+    rdfs:label "Application Server" ;
+    :hasServerPurpose "REST App, Admin Portal, File Server" ;
+    :hasOperatingSystem "Windows" ;
+    :hasCpuSpec "16 vCPUs, 32 GB RAM" ;
+    :hasGpuSpec "N/A" ;
+    :hasStorageSpec "OS Disk: 1024GB SSD" ;
+    prov:wasDerivedFrom :src-annex .
+
+:server-ml a :MLServer ;
+    rdfs:label "ML Server (AI & ML Backend)" ;
+    :hasServerPurpose "AI & ML Backend" ;
+    :hasOperatingSystem "Linux" ;
+    :hasCpuSpec "16 vCPUs, 32 GB RAM" ;
+    :hasGpuSpec "NVIDIA RTX 4080 (16GB VRAM)" ;
+    :hasStorageSpec "OS Disk: 512GB SSD" ;
+    prov:wasDerivedFrom :src-annex .
+
+:server-db a :DatabaseServer ;
+    rdfs:label "Database Server (PostgreSQL / SQL Server Standard)" ;
+    :hasServerPurpose "PostgreSQL / SQL Server Standard" ;
+    :hasOperatingSystem "Windows" ;
+    :hasCpuSpec "16 vCPUs, 32 GB RAM" ;
+    :hasGpuSpec "N/A" ;
+    :hasStorageSpec "OS Disk: 256GB SSD, Data Disk: 1TB SSD" ;
+    prov:wasDerivedFrom :src-annex .

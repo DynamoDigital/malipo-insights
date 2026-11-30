@@ -1,0 +1,5 @@
+# real connection settings and secrets — never commit
+ontop.properties
+.env
+# JDBC driver jars (downloaded locally)
+jdbc/*.jar

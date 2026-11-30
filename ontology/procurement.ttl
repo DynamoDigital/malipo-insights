@@ -1,0 +1,395 @@
+@prefix owl:    <http://www.w3.org/2002/07/owl#> .
+@prefix rdf:    <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix rdfs:   <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix xsd:    <http://www.w3.org/2001/XMLSchema#> .
+@prefix schema: <https://schema.org/> .
+@prefix proc:   <https://kg.example/procurement#> .
+
+# ── Ontology declaration ───────────────────────────────────────────────────────
+
+<https://kg.example/procurement>
+    a owl:Ontology ;
+    rdfs:label "Enterprise Procurement Ontology"@en ;
+    rdfs:comment """OWL ontology for enterprise procurement documents:
+Invoice, PurchaseOrder, PaymentAdvice, and DeliveryNote.
+Subclasses schema.org types where applicable.
+Used as the target ontology for the KG-population pipeline."""@en .
+
+# ── Classes ────────────────────────────────────────────────────────────────────
+
+proc:Invoice a owl:Class ;
+    rdfs:label "Invoice"@en ;
+    rdfs:comment "A commercial invoice issued by a supplier to a buyer."@en ;
+    rdfs:subClassOf schema:Invoice .
+
+proc:PurchaseOrder a owl:Class ;
+    rdfs:label "PurchaseOrder"@en ;
+    rdfs:comment "A purchase order placed by a buying organisation to a vendor."@en ;
+    rdfs:subClassOf schema:Order .
+
+proc:PaymentAdvice a owl:Class ;
+    rdfs:label "PaymentAdvice"@en ;
+    rdfs:comment "A document notifying the payee that a payment has been executed."@en .
+
+proc:DeliveryNote a owl:Class ;
+    rdfs:label "DeliveryNote"@en ;
+    rdfs:comment "A document accompanying a shipment of goods."@en ;
+    rdfs:subClassOf schema:OrderDelivery .
+
+proc:Organization a owl:Class ;
+    rdfs:label "Organization"@en ;
+    rdfs:comment "A legal entity acting as a party on a procurement document."@en ;
+    rdfs:subClassOf schema:Organization .
+
+proc:PostalAddress a owl:Class ;
+    rdfs:label "PostalAddress"@en ;
+    rdfs:comment "A postal address of an organisation."@en ;
+    rdfs:subClassOf schema:PostalAddress .
+
+proc:LineItem a owl:Class ;
+    rdfs:label "LineItem"@en ;
+    rdfs:comment "A single position on an invoice, purchase order, or delivery note."@en ;
+    rdfs:subClassOf schema:OrderItem .
+
+proc:BankAccount a owl:Class ;
+    rdfs:label "BankAccount"@en ;
+    rdfs:comment "Bank account details used in a payment advice."@en .
+
+# ── Object Properties ──────────────────────────────────────────────────────────
+
+proc:hasSupplier a owl:ObjectProperty ;
+    rdfs:domain proc:Invoice ;
+    rdfs:range  proc:Organization ;
+    rdfs:label  "hasSupplier"@en .
+
+proc:hasBuyer a owl:ObjectProperty ;
+    rdfs:domain proc:Invoice ;
+    rdfs:range  proc:Organization ;
+    rdfs:label  "hasBuyer"@en .
+
+proc:hasVendor a owl:ObjectProperty ;
+    rdfs:domain proc:PurchaseOrder ;
+    rdfs:range  proc:Organization ;
+    rdfs:label  "hasVendor"@en .
+
+proc:hasRequestor a owl:ObjectProperty ;
+    rdfs:domain proc:PurchaseOrder ;
+    rdfs:range  proc:Organization ;
+    rdfs:label  "hasRequestor"@en .
+
+proc:hasPayer a owl:ObjectProperty ;
+    rdfs:domain proc:PaymentAdvice ;
+    rdfs:range  proc:Organization ;
+    rdfs:label  "hasPayer"@en .
+
+proc:hasPayee a owl:ObjectProperty ;
+    rdfs:domain proc:PaymentAdvice ;
+    rdfs:range  proc:Organization ;
+    rdfs:label  "hasPayee"@en .
+
+proc:hasBankAccount a owl:ObjectProperty ;
+    rdfs:domain proc:PaymentAdvice ;
+    rdfs:range  proc:BankAccount ;
+    rdfs:label  "hasBankAccount"@en .
+
+proc:hasShipper a owl:ObjectProperty ;
+    rdfs:domain proc:DeliveryNote ;
+    rdfs:range  proc:Organization ;
+    rdfs:label  "hasShipper"@en .
+
+proc:hasRecipient a owl:ObjectProperty ;
+    rdfs:domain proc:DeliveryNote ;
+    rdfs:range  proc:Organization ;
+    rdfs:label  "hasRecipient"@en .
+
+proc:hasAddress a owl:ObjectProperty ;
+    rdfs:range  proc:PostalAddress ;
+    rdfs:label  "hasAddress"@en .
+
+proc:hasLineItem a owl:ObjectProperty ;
+    rdfs:range  proc:LineItem ;
+    rdfs:label  "hasLineItem"@en .
+
+# ── Cross-document object properties ──────────────────────────────────────────
+
+proc:basedOnPurchaseOrder a owl:ObjectProperty ;
+    rdfs:domain proc:Invoice ;
+    rdfs:range  proc:PurchaseOrder ;
+    rdfs:label  "basedOnPurchaseOrder"@en ;
+    rdfs:comment "Links an invoice to the purchase order it is based on."@en .
+
+proc:fulfillsPurchaseOrder a owl:ObjectProperty ;
+    rdfs:domain proc:DeliveryNote ;
+    rdfs:range  proc:PurchaseOrder ;
+    rdfs:label  "fulfillsPurchaseOrder"@en ;
+    rdfs:comment "Links a delivery note to the purchase order it fulfils."@en .
+
+proc:settlesInvoice a owl:ObjectProperty ;
+    rdfs:domain proc:PaymentAdvice ;
+    rdfs:range  proc:Invoice ;
+    rdfs:label  "settlesInvoice"@en ;
+    rdfs:comment "Links a payment advice to the invoice it settles."@en .
+
+# ── Invoice — datatype properties ─────────────────────────────────────────────
+
+proc:invoiceId a owl:DatatypeProperty ;
+    rdfs:domain proc:Invoice ; rdfs:range xsd:string ;
+    rdfs:label  "invoiceId"@en .
+
+proc:invoiceNumber a owl:DatatypeProperty ;
+    rdfs:domain proc:Invoice ; rdfs:range xsd:string ;
+    rdfs:label  "invoiceNumber"@en .
+
+proc:issueDate a owl:DatatypeProperty ;
+    rdfs:domain proc:Invoice ; rdfs:range xsd:date ;
+    rdfs:label  "issueDate"@en .
+
+proc:dueDate a owl:DatatypeProperty ;
+    rdfs:domain proc:Invoice ; rdfs:range xsd:date ;
+    rdfs:label  "dueDate"@en .
+
+proc:grossAmount a owl:DatatypeProperty ;
+    rdfs:domain proc:Invoice ; rdfs:range xsd:decimal ;
+    rdfs:label  "grossAmount"@en .
+
+proc:netAmount a owl:DatatypeProperty ;
+    rdfs:domain proc:Invoice ; rdfs:range xsd:decimal ;
+    rdfs:label  "netAmount"@en .
+
+proc:taxAmount a owl:DatatypeProperty ;
+    rdfs:domain proc:Invoice ; rdfs:range xsd:decimal ;
+    rdfs:label  "taxAmount"@en .
+
+proc:invoiceStatus a owl:DatatypeProperty ;
+    rdfs:domain proc:Invoice ; rdfs:range xsd:string ;
+    rdfs:label  "invoiceStatus"@en ;
+    rdfs:comment "Lifecycle status of the invoice. Allowed values: issued, paid."@en .
+
+# ── PurchaseOrder — datatype properties ───────────────────────────────────────
+
+proc:poId a owl:DatatypeProperty ;
+    rdfs:domain proc:PurchaseOrder ; rdfs:range xsd:string ;
+    rdfs:label  "poId"@en .
+
+proc:poNumber a owl:DatatypeProperty ;
+    rdfs:domain proc:PurchaseOrder ; rdfs:range xsd:string ;
+    rdfs:label  "poNumber"@en .
+
+proc:orderDate a owl:DatatypeProperty ;
+    rdfs:domain proc:PurchaseOrder ; rdfs:range xsd:date ;
+    rdfs:label  "orderDate"@en .
+
+proc:requestedDeliveryDate a owl:DatatypeProperty ;
+    rdfs:domain proc:PurchaseOrder ; rdfs:range xsd:date ;
+    rdfs:label  "requestedDeliveryDate"@en .
+
+proc:totalValue a owl:DatatypeProperty ;
+    rdfs:domain proc:PurchaseOrder ; rdfs:range xsd:decimal ;
+    rdfs:label  "totalValue"@en .
+
+proc:purchaseOrderStatus a owl:DatatypeProperty ;
+    rdfs:domain proc:PurchaseOrder ; rdfs:range xsd:string ;
+    rdfs:label  "purchaseOrderStatus"@en ;
+    rdfs:comment "Lifecycle status of the purchase order. Allowed values: open, partial, closed."@en .
+
+# ── PaymentAdvice — datatype properties ───────────────────────────────────────
+
+proc:adviceId a owl:DatatypeProperty ;
+    rdfs:domain proc:PaymentAdvice ; rdfs:range xsd:string ;
+    rdfs:label  "adviceId"@en .
+
+proc:adviceNumber a owl:DatatypeProperty ;
+    rdfs:domain proc:PaymentAdvice ; rdfs:range xsd:string ;
+    rdfs:label  "adviceNumber"@en .
+
+proc:paymentDate a owl:DatatypeProperty ;
+    rdfs:domain proc:PaymentAdvice ; rdfs:range xsd:date ;
+    rdfs:label  "paymentDate"@en .
+
+proc:paymentAmount a owl:DatatypeProperty ;
+    rdfs:domain proc:PaymentAdvice ; rdfs:range xsd:decimal ;
+    rdfs:label  "paymentAmount"@en .
+
+proc:paymentMethod a owl:DatatypeProperty ;
+    rdfs:domain proc:PaymentAdvice ; rdfs:range xsd:string ;
+    rdfs:label  "paymentMethod"@en .
+
+proc:paymentAdviceStatus a owl:DatatypeProperty ;
+    rdfs:domain proc:PaymentAdvice ; rdfs:range xsd:string ;
+    rdfs:label  "paymentAdviceStatus"@en ;
+    rdfs:comment "Lifecycle status of the payment advice. Allowed values: settled."@en .
+
+# ── DeliveryNote — datatype properties ────────────────────────────────────────
+
+proc:deliveryNoteId a owl:DatatypeProperty ;
+    rdfs:domain proc:DeliveryNote ; rdfs:range xsd:string ;
+    rdfs:label  "deliveryNoteId"@en .
+
+proc:deliveryNoteNumber a owl:DatatypeProperty ;
+    rdfs:domain proc:DeliveryNote ; rdfs:range xsd:string ;
+    rdfs:label  "deliveryNoteNumber"@en .
+
+proc:deliveryDate a owl:DatatypeProperty ;
+    rdfs:domain proc:DeliveryNote ; rdfs:range xsd:date ;
+    rdfs:label  "deliveryDate"@en .
+
+proc:carrier a owl:DatatypeProperty ;
+    rdfs:domain proc:DeliveryNote ; rdfs:range xsd:string ;
+    rdfs:label  "carrier"@en .
+
+proc:trackingNumber a owl:DatatypeProperty ;
+    rdfs:domain proc:DeliveryNote ; rdfs:range xsd:string ;
+    rdfs:label  "trackingNumber"@en .
+
+proc:deliveryStatus a owl:DatatypeProperty ;
+    rdfs:domain proc:DeliveryNote ; rdfs:range xsd:string ;
+    rdfs:label  "deliveryStatus"@en ;
+    rdfs:comment "Lifecycle status of the delivery. Allowed values: pending, delivered, returned."@en .
+
+# ── Shared — currency ─────────────────────────────────────────────────────────
+
+proc:currency a owl:DatatypeProperty ;
+    rdfs:range xsd:string ;
+    rdfs:label "currency"@en ;
+    rdfs:comment "ISO 4217 currency code (e.g. EUR, USD, GBP)."@en .
+
+# ── Organization — datatype properties ────────────────────────────────────────
+
+proc:orgName a owl:DatatypeProperty ;
+    rdfs:domain proc:Organization ; rdfs:range xsd:string ;
+    rdfs:label  "orgName"@en .
+
+proc:taxId a owl:DatatypeProperty ;
+    rdfs:domain proc:Organization ; rdfs:range xsd:string ;
+    rdfs:label  "taxId"@en .
+
+# ── PostalAddress — datatype properties ───────────────────────────────────────
+
+proc:street a owl:DatatypeProperty ;
+    rdfs:domain proc:PostalAddress ; rdfs:range xsd:string ;
+    rdfs:label  "street"@en .
+
+proc:city a owl:DatatypeProperty ;
+    rdfs:domain proc:PostalAddress ; rdfs:range xsd:string ;
+    rdfs:label  "city"@en .
+
+proc:postalCode a owl:DatatypeProperty ;
+    rdfs:domain proc:PostalAddress ; rdfs:range xsd:string ;
+    rdfs:label  "postalCode"@en .
+
+proc:country a owl:DatatypeProperty ;
+    rdfs:domain proc:PostalAddress ; rdfs:range xsd:string ;
+    rdfs:label  "country"@en .
+
+# ── LineItem — datatype properties ────────────────────────────────────────────
+
+proc:itemDescription a owl:DatatypeProperty ;
+    rdfs:domain proc:LineItem ; rdfs:range xsd:string ;
+    rdfs:label  "itemDescription"@en .
+
+proc:quantity a owl:DatatypeProperty ;
+    rdfs:domain proc:LineItem ; rdfs:range xsd:decimal ;
+    rdfs:label  "quantity"@en .
+
+proc:unitPrice a owl:DatatypeProperty ;
+    rdfs:domain proc:LineItem ; rdfs:range xsd:decimal ;
+    rdfs:label  "unitPrice"@en .
+
+proc:lineNetAmount a owl:DatatypeProperty ;
+    rdfs:domain proc:LineItem ; rdfs:range xsd:decimal ;
+    rdfs:label  "lineNetAmount"@en .
+
+proc:unit a owl:DatatypeProperty ;
+    rdfs:domain proc:LineItem ; rdfs:range xsd:string ;
+    rdfs:label  "unit"@en .
+
+proc:batchNumber a owl:DatatypeProperty ;
+    rdfs:domain proc:LineItem ; rdfs:range xsd:string ;
+    rdfs:label  "batchNumber"@en .
+
+# ── BankAccount — datatype properties ─────────────────────────────────────────
+
+proc:iban a owl:DatatypeProperty ;
+    rdfs:domain proc:BankAccount ; rdfs:range xsd:string ;
+    rdfs:label  "iban"@en .
+
+proc:bic a owl:DatatypeProperty ;
+    rdfs:domain proc:BankAccount ; rdfs:range xsd:string ;
+    rdfs:label  "bic"@en .
+
+proc:bankName a owl:DatatypeProperty ;
+    rdfs:domain proc:BankAccount ; rdfs:range xsd:string ;
+    rdfs:label  "bankName"@en .
+
+proc:accountHolder a owl:DatatypeProperty ;
+    rdfs:domain proc:BankAccount ; rdfs:range xsd:string ;
+    rdfs:label  "accountHolder"@en .
+
+# ── Free-text-derived terms ───────────────────────────────────────────────────
+#
+# These are populated ONLY from a document's free-text remarks field. Which of
+# them applies varies per document, so no single field-to-predicate mapping can
+# extract them — the free text must be understood and resolved to the proper
+# ontology term. They never duplicate the structured fields above.
+
+proc:ContactPerson a owl:Class ;
+    rdfs:label "ContactPerson"@en ;
+    rdfs:comment "A contact person named in a document's free-text remarks."@en ;
+    rdfs:subClassOf schema:Person .
+
+proc:hasContactPerson a owl:ObjectProperty ;
+    rdfs:range  proc:ContactPerson ;
+    rdfs:label  "hasContactPerson"@en ;
+    rdfs:comment "Links a document to a contact person mentioned in free text."@en .
+
+proc:personName a owl:DatatypeProperty ;
+    rdfs:domain proc:ContactPerson ; rdfs:range xsd:string ;
+    rdfs:label  "personName"@en .
+
+proc:contactPhone a owl:DatatypeProperty ;
+    rdfs:domain proc:ContactPerson ; rdfs:range xsd:string ;
+    rdfs:label  "contactPhone"@en .
+
+proc:contactRole a owl:DatatypeProperty ;
+    rdfs:domain proc:ContactPerson ; rdfs:range xsd:string ;
+    rdfs:label  "contactRole"@en .
+
+proc:earlyPaymentDiscountPercent a owl:DatatypeProperty ;
+    rdfs:range xsd:decimal ;
+    rdfs:label  "earlyPaymentDiscountPercent"@en ;
+    rdfs:comment "Percentage discount granted for early payment."@en .
+
+proc:earlyPaymentDiscountDays a owl:DatatypeProperty ;
+    rdfs:range xsd:integer ;
+    rdfs:label  "earlyPaymentDiscountDays"@en ;
+    rdfs:comment "Number of days within which early payment earns the discount."@en .
+
+proc:latePaymentPenaltyPercent a owl:DatatypeProperty ;
+    rdfs:domain proc:Invoice ; rdfs:range xsd:decimal ;
+    rdfs:label  "latePaymentPenaltyPercent"@en ;
+    rdfs:comment "Penalty/interest percentage charged on overdue payment."@en .
+
+proc:warrantyMonths a owl:DatatypeProperty ;
+    rdfs:range xsd:integer ;
+    rdfs:label  "warrantyMonths"@en ;
+    rdfs:comment "Warranty period in months for the delivered/invoiced goods."@en .
+
+proc:costCenter a owl:DatatypeProperty ;
+    rdfs:range xsd:string ;
+    rdfs:label  "costCenter"@en ;
+    rdfs:comment "Internal cost centre the document is charged to."@en .
+
+proc:approvedBy a owl:DatatypeProperty ;
+    rdfs:domain proc:PurchaseOrder ; rdfs:range xsd:string ;
+    rdfs:label  "approvedBy"@en ;
+    rdfs:comment "Name of the person who approved the purchase order."@en .
+
+proc:approvalDate a owl:DatatypeProperty ;
+    rdfs:domain proc:PurchaseOrder ; rdfs:range xsd:date ;
+    rdfs:label  "approvalDate"@en ;
+    rdfs:comment "Date the purchase order was approved."@en .
+
+proc:deliveryLocation a owl:DatatypeProperty ;
+    rdfs:domain proc:DeliveryNote ; rdfs:range xsd:string ;
+    rdfs:label  "deliveryLocation"@en ;
+    rdfs:comment "Specific unloading point / location named for the delivery."@en .

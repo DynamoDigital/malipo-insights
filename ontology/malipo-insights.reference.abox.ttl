@@ -1,0 +1,151 @@
+@prefix rdf:     <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix rdfs:    <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix owl:     <http://www.w3.org/2002/07/owl#> .
+@prefix xsd:     <http://www.w3.org/2001/XMLSchema#> .
+@prefix skos:    <http://www.w3.org/2004/02/skos/core#> .
+@prefix prov:    <http://www.w3.org/ns/prov#> .
+@prefix :        <http://example.org/ontology/malipo-insights#> .
+
+##
+## TIER 2 — REFERENCE / MASTER DATA (materialized in the KG)
+## Durable, slowly-changing, high-linking individuals: controlled
+## vocabularies that give meaning to the bare numeric codes the system
+## emits, plus the stable identity layer for clusters/products/merchants.
+## This file IS hand-maintained (vocabularies) and/or synced from DB
+## master data; it is NOT regenerated per transaction.
+##
+<http://example.org/ontology/malipo-insights-reference> a owl:Ontology ;
+    rdfs:label "Malipo Insights — Reference / Master Data (Tier 2)" ;
+    owl:imports <http://example.org/ontology/malipo-insights#> .
+
+##########################################################################
+## Controlled vocabulary 1 — Anomaly flag codes (SKOS)
+## The code strings "1001"/"1002" appear in API responses as bare tokens;
+## here they become resolvable concepts the AI layer can reason over.
+##########################################################################
+
+:AnomalyCodeScheme a skos:ConceptScheme ;
+    rdfs:label "MALIPO anomaly flag codes" ;
+    skos:hasTopConcept :anomaly-code-1001, :anomaly-code-1002 .
+
+:anomaly-code-1001 a skos:Concept, :Anomaly ;
+    skos:inScheme :AnomalyCodeScheme ;
+    skos:notation "1001" ;
+    skos:prefLabel "Price anomaly" ;
+    :hasAnomalyCode "1001" ;
+    :hasAnomalyDescription "Unit price is an outlier within its cluster." ;
+    skos:scopeNote "Detected in production by PriceSimilarityAppService.IsPriceAnomalyQ1Q3 (IQR / quartile method). The annex/Python prototype uses a z-score (|z|>3) variant." .
+
+:anomaly-code-1002 a skos:Concept, :Anomaly ;
+    skos:inScheme :AnomalyCodeScheme ;
+    skos:notation "1002" ;
+    skos:prefLabel "Product lifetime anomaly" ;
+    :hasAnomalyCode "1002" ;
+    :hasAnomalyDescription "Reorder cadence is abnormal given days since last order." ;
+    skos:scopeNote "Items below InvoiceProcessingSettings.MinLifetimeDays flagged locally; borderline cases judged by ILifeTimeAnomalyLLMService (LLM)." .
+
+##########################################################################
+## Controlled vocabulary 2 — Recommendation term codes (SKOS)
+##########################################################################
+
+:RecommendationTermScheme a skos:ConceptScheme ;
+    rdfs:label "MALIPO recommendation term codes" ;
+    skos:hasTopConcept :rec-term-2001, :rec-term-2002 .
+
+:rec-term-2001 a skos:Concept, :RecommendationTerm ;
+    skos:inScheme :RecommendationTermScheme ;
+    skos:notation "2001" ;
+    skos:prefLabel "Recommended price" ;
+    :hasTermCode "2001" ;
+    :hasTermDescription "Recommended Price" ;
+    skos:scopeNote "In the live code this resolves to the cluster's minimum unit price over the filtration period (GetInvoicesWithLowestPrice)." .
+
+:rec-term-2002 a skos:Concept, :RecommendationTerm ;
+    skos:inScheme :RecommendationTermScheme ;
+    skos:notation "2002" ;
+    skos:prefLabel "Recommended merchant" ;
+    :hasTermCode "2002" ;
+    :hasTermDescription "Recommended Merchant" ;
+    skos:scopeNote "Spec-level; not fully implemented — no merchant master data is persisted today, so merchant recommendation is latent." .
+
+##########################################################################
+## Controlled vocabulary 3 — Biller types (SKOS)
+## BillerVm.BillerType is a free-text field (e.g. "MERCHANT"); pin the
+## known values so transactional data can reference a stable concept.
+##########################################################################
+
+:BillerTypeScheme a skos:ConceptScheme ;
+    rdfs:label "MALIPO biller types" ;
+    skos:hasTopConcept :biller-type-merchant .
+
+:biller-type-merchant a skos:Concept ;
+    skos:inScheme :BillerTypeScheme ;
+    skos:notation "MERCHANT" ;
+    skos:prefLabel "Merchant" .
+
+##########################################################################
+## Controlled vocabulary 4 — Tax categories & schemes (SKOS)
+## Supports the :TaxDetail hook; VAT is the live eTIMS context.
+##########################################################################
+
+:TaxSchemeScheme a skos:ConceptScheme ;
+    rdfs:label "Tax schemes" ;
+    skos:hasTopConcept :tax-scheme-vat .
+:tax-scheme-vat a skos:Concept ; skos:inScheme :TaxSchemeScheme ; skos:notation "VAT" ; skos:prefLabel "Value Added Tax" .
+
+:TaxCategoryScheme a skos:ConceptScheme ;
+    rdfs:label "Tax categories" ;
+    skos:hasTopConcept :tax-cat-standard, :tax-cat-zero, :tax-cat-exempt .
+:tax-cat-standard a skos:Concept ; skos:inScheme :TaxCategoryScheme ; skos:notation "standard" ; skos:prefLabel "Standard rated" .
+:tax-cat-zero     a skos:Concept ; skos:inScheme :TaxCategoryScheme ; skos:notation "zero-rated" ; skos:prefLabel "Zero rated" .
+:tax-cat-exempt   a skos:Concept ; skos:inScheme :TaxCategoryScheme ; skos:notation "exempt" ; skos:prefLabel "Exempt" .
+
+##########################################################################
+## Cluster master data — IDENTITY ONLY (materialized), synced from the
+## Clusters table. Volatile metrics (average price, item count, min/max,
+## representative name) are DERIVED and stay in Tier 3 — do NOT freeze
+## them here. One illustrative individual shown; the rest are sync-loaded.
+##########################################################################
+
+# Example of the shape a DB-synced cluster takes in the KG:
+# :cluster-C00001 a :Cluster ;
+#     :hasClusterCode "C00001" ;
+#     :isActive true ;
+#     prov:wasDerivedFrom <db://malipo/Clusters/{Guid}> .
+
+##########################################################################
+## Document lifecycle status vocabularies (SKOS) — procurement-integrated.
+## The status datatype properties (:hasInvoiceStatus, :hasDeliveryStatus, …)
+## range over these concepts instead of free strings, consistent with the
+## anomaly/term code vocabularies above. :CheckoutStatus is Malipo's own
+## (from checkout_example.json), the rest are adopted from procurement.ttl.
+##########################################################################
+
+:InvoiceStatusScheme a skos:ConceptScheme ; rdfs:label "Invoice status" ;
+    skos:hasTopConcept :invoice-status-issued, :invoice-status-paid .
+:invoice-status-issued a skos:Concept ; skos:inScheme :InvoiceStatusScheme ; skos:notation "issued" ; skos:prefLabel "Issued" .
+:invoice-status-paid   a skos:Concept ; skos:inScheme :InvoiceStatusScheme ; skos:notation "paid" ; skos:prefLabel "Paid" .
+
+:PurchaseOrderStatusScheme a skos:ConceptScheme ; rdfs:label "Purchase order status" ;
+    skos:hasTopConcept :po-status-open, :po-status-partial, :po-status-closed .
+:po-status-open    a skos:Concept ; skos:inScheme :PurchaseOrderStatusScheme ; skos:notation "open" ; skos:prefLabel "Open" .
+:po-status-partial a skos:Concept ; skos:inScheme :PurchaseOrderStatusScheme ; skos:notation "partial" ; skos:prefLabel "Partial" .
+:po-status-closed  a skos:Concept ; skos:inScheme :PurchaseOrderStatusScheme ; skos:notation "closed" ; skos:prefLabel "Closed" .
+
+:PaymentAdviceStatusScheme a skos:ConceptScheme ; rdfs:label "Payment advice status" ;
+    skos:hasTopConcept :payment-status-settled .
+:payment-status-settled a skos:Concept ; skos:inScheme :PaymentAdviceStatusScheme ; skos:notation "settled" ; skos:prefLabel "Settled" .
+
+:DeliveryStatusScheme a skos:ConceptScheme ; rdfs:label "Delivery status" ;
+    skos:hasTopConcept :delivery-status-pending, :delivery-status-delivered, :delivery-status-returned .
+:delivery-status-pending   a skos:Concept ; skos:inScheme :DeliveryStatusScheme ; skos:notation "pending" ; skos:prefLabel "Pending" .
+:delivery-status-delivered a skos:Concept ; skos:inScheme :DeliveryStatusScheme ; skos:notation "delivered" ; skos:prefLabel "Delivered" .
+:delivery-status-returned  a skos:Concept ; skos:inScheme :DeliveryStatusScheme ; skos:notation "returned" ; skos:prefLabel "Returned" .
+
+## Malipo's own checkout status (from checkout_example.json: pending/completed/failed/submitted)
+:CheckoutStatusScheme a skos:ConceptScheme ; rdfs:label "Checkout status" ;
+    skos:hasTopConcept :checkout-status-pending, :checkout-status-completed, :checkout-status-failed, :checkout-status-submitted .
+:checkout-status-pending   a skos:Concept ; skos:inScheme :CheckoutStatusScheme ; skos:notation "pending" ; skos:prefLabel "Pending" .
+:checkout-status-completed a skos:Concept ; skos:inScheme :CheckoutStatusScheme ; skos:notation "completed" ; skos:prefLabel "Completed" .
+:checkout-status-failed    a skos:Concept ; skos:inScheme :CheckoutStatusScheme ; skos:notation "failed" ; skos:prefLabel "Failed" .
+:checkout-status-submitted a skos:Concept ; skos:inScheme :CheckoutStatusScheme ; skos:notation "submitted" ; skos:prefLabel "Submitted" .
