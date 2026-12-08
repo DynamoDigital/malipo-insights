@@ -1,8 +1,0 @@
-apiVersion: k8s.nginx.org/v1
-kind: Policy
-metadata:
-  name: malipo-insights-allow
-spec:
-  accessControl:
-    allow:
-      - 41.90.122.67/32
