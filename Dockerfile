@@ -2,8 +2,11 @@ FROM ontop/ontop:5.5.0
 
 USER root
 
-RUN mkdir -p /opt/ontop/jdbc /opt/ontop/input \
-    && wget -q -O /opt/ontop/jdbc/mariadb-java-client-3.5.3.jar \
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends ca-certificates \
+    && rm -rf /var/lib/apt/lists/* \
+    && mkdir -p /opt/ontop/jdbc /opt/ontop/input \
+    && wget -O /opt/ontop/jdbc/mariadb-java-client-3.5.3.jar \
         https://repo1.maven.org/maven2/org/mariadb/jdbc/mariadb-java-client/3.5.3/mariadb-java-client-3.5.3.jar
 
 COPY ontology/malipo-insights.tbox.ttl /opt/ontop/input/malipo-insights.tbox.ttl
