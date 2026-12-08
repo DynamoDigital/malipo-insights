@@ -1,0 +1,19 @@
+version: 2.1
+
+setup: true
+
+orbs:
+  split-config: bufferings/split-config@0.1.0
+
+parameters:
+  cloud:
+    type: enum
+    enum: [aws, gcp, azure]
+    default: azure
+
+workflows:
+  generate-config:
+    jobs:
+      - split-config/generate-config:
+          name: generate
+          find-config-regex: \./\.circleci/configs/.*<< pipeline.parameters.cloud >>.*\.yml

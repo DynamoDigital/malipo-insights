@@ -1,0 +1,70 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: malipo-insights-deployment
+spec:
+  selector:
+    matchLabels:
+      app: malipo-insights
+      tier: backend
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0
+      maxSurge: 1
+  replicas: 1
+  template:
+    metadata:
+      labels:
+        app: malipo-insights
+        tier: backend
+    spec:
+      containers:
+        - name: malipo-insights
+          image: $CONTAINER_REGISTRY_URL/malipo-insights:$CIRCLE_WORKFLOW_ID-$NAMESPACE
+          imagePullPolicy: Always
+          ports:
+            - containerPort: 8080
+              protocol: TCP
+          startupProbe:
+            tcpSocket:
+              port: 8080
+            failureThreshold: 30
+            periodSeconds: 10
+          readinessProbe:
+            tcpSocket:
+              port: 8080
+            initialDelaySeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 10
+          livenessProbe:
+            tcpSocket:
+              port: 8080
+            initialDelaySeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 10
+          resources:
+            requests:
+              memory: "1Gi"
+            limits:
+              memory: "2Gi"
+          env:
+            - name: ONTOP_DEV_MODE
+              value: "true"
+            - name: ONTOP_JAVA_ARGS
+              value: "-Xms512m -Xmx1536m"
+            - name: DB_URL
+              valueFrom:
+                secretKeyRef:
+                  name: database-secrets
+                  key: db-url
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: database-secrets
+                  key: db-password
+            - name: DB_USER
+              valueFrom:
+                secretKeyRef:
+                  name: database-secrets
+                  key: db-user

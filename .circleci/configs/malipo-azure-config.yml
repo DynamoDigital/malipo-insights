@@ -1,0 +1,50 @@
+version: 2.1
+
+orbs:
+  malipo: dynamo-digital/k8s-orb@dev:1.0.10
+  azure-acr: circleci/azure-acr@0.2.3
+
+workflows:
+  version: 2
+  build-deploy-malipo-azure:
+    jobs:
+      - azure-acr/build-and-push-image:
+          name: build-api-malipo-sandbox-azure
+          context: MALIPO-AZURE
+          executor: malipo-sandbox
+          login-server-name: $CONTAINER_REGISTRY_URL
+          registry-name: malipo
+          repo: malipo-insights
+          tag: "$CIRCLE_WORKFLOW_ID-dev"
+          azure-sp: AZURE_APPLICATION_ID
+          azure-sp-password: AZURE_CLIENT_SECRET
+          azure-sp-tenant: AZURE_TENANT_ID
+          dockerfile: Dockerfile
+          path: .
+          filters:
+            branches:
+              only:
+                - main
+      - malipo/deployment-k8s:
+          name: deploy-api-malipo-sandbox-azure
+          context: MALIPO-AZURE
+          namespace: dev
+          executor: malipo-sandbox
+          resource-file-path: k8s
+          resource-file-name: deployment.yml
+          watch-timeout: "180s"
+          requires:
+            - build-api-malipo-sandbox-azure
+          filters:
+            branches:
+              only:
+                - main
+
+executors:
+  malipo-sandbox:
+    machine:
+      image: ubuntu-2404:2025.09.1
+    environment:
+      NAMESPACE: dev
+      PROFILES_ACTIVE: sandbox
+      DB_VENDOR: mysql
