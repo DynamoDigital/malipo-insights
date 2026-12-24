@@ -2,3 +2,12 @@
 *.rtf
 .claude/
 source-files/
+
+# Real customer data — contains PII (phone numbers, payer names, addresses).
+data/
+deploy/ontop/init-db/02_data.sql
+
+.DS_Store
+
+# Malipo auth credentials — never commit
+malipo_auth/secrets.json

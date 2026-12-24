@@ -4,6 +4,7 @@ services:
   db:
     image: mariadb:10.4
     container_name: malipo-db
+    restart: unless-stopped
     environment:
       MYSQL_ROOT_PASSWORD: malipo_root
       MYSQL_DATABASE: malipo
@@ -20,13 +21,19 @@ services:
 
   # ── Ontop SPARQL endpoint (virtual KG over the DB) ───────────────────────────
   ontop:
-    image: ontop/ontop:5.5.0
+    build:
+      context: .
+      dockerfile: Dockerfile    # stock Ontop + MariaDB JDBC driver baked in
     container_name: malipo-ontop
+    restart: unless-stopped
     depends_on:
       db:
         condition: service_healthy
     ports:
-      - "${ONTOP_PORT:-8080}:8080"
+      # localhost-only: reachable on the server for dev + smoke-test and from the
+      # compose network (ontop:8080), but NOT from the public internet. All public
+      # access goes through the authenticated gateway.
+      - "127.0.0.1:${ONTOP_PORT:-8080}:8080"
     environment:
       ONTOP_ONTOLOGY_FILE:   /opt/ontop/input/malipo-insights.tbox.ttl
       ONTOP_MAPPING_FILE:    /opt/ontop/input/malipo-r2rml.ttl
@@ -37,7 +44,46 @@ services:
       - ../../ontology/malipo-insights.tbox.ttl:/opt/ontop/input/malipo-insights.tbox.ttl:ro
       - ../../ontology/mappings/malipo-r2rml.ttl:/opt/ontop/input/malipo-r2rml.ttl:ro
       - ./ontop.properties:/opt/ontop/input/ontop.properties:ro
-      - ./jdbc:/opt/ontop/jdbc:ro
+
+  # ── Auth gateway (FastAPI: login + JWT-protected SPARQL proxy) ───────────────
+  gateway:
+    build: ../gateway
+    container_name: malipo-gateway
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "${GATEWAY_PORT:-8090}:8000"
+    environment:
+      JWT_SECRET: "${JWT_SECRET:-change-me-in-prod}"
+      ALLOW_OPEN_REGISTRATION: "${ALLOW_OPEN_REGISTRATION:-true}"
+      ALLOW_SELF_SCOPE: "${ALLOW_SELF_SCOPE:-false}"
+      SCOPE_MODE: "${SCOPE_MODE:-tenant}"
+      SCOPE_SUBJECT: "${SCOPE_SUBJECT:-:belongsToTenant}"
+      SCOPE_PREDICATE: "${SCOPE_PREDICATE:-:hasTenantId}"
+      ONTOP_URL: "http://ontop:8080/sparql"
+      DB_HOST: db
+      DB_NAME: malipo
+      DB_USER: ontop
+      DB_PASSWORD: ontoppass
+      CORS_ORIGINS: "${GATEWAY_CORS_ORIGINS:-*}"
+
+  # ── KG dashboard (React + Cytoscape, served by nginx) ───────────────────────
+  dashboard:
+    build: ../dashboard
+    container_name: malipo-dashboard
+    restart: unless-stopped
+    depends_on:
+      - gateway
+    ports:
+      - "${DASHBOARD_PORT:-8088}:80"
+    environment:
+      # The browser calls the GATEWAY (not Ontop directly). Leave API_ENDPOINT unset
+      # and the app auto-detects it as http://<the-host-serving-the-page>:8090 — so
+      # opening the dashboard at http://<public-ip>:8088 just works. Only set it when
+      # the gateway runs on a different host/port than the dashboard.
+      API_ENDPOINT: "${DASHBOARD_API_ENDPOINT:-}"
 
 volumes:
   malipo_db_data:

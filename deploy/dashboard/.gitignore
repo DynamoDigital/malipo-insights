@@ -1,0 +1,7 @@
+node_modules/
+dist/
+# runtime endpoint config — copied from config.js.example per environment
+config.js
+public/config.js
+*.local
+.DS_Store

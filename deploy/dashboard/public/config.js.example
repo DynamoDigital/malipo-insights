@@ -1,0 +1,10 @@
+// Runtime configuration for the Malipo KG dashboard.
+// Copy this file to `config.js` (only needed outside Docker — the container
+// generates config.js from the API_ENDPOINT env var at startup).
+//
+// apiEndpoint is the Malipo GATEWAY base URL (auth + SPARQL proxy). Leave it empty
+// to AUTO-DETECT: the app uses http://<the-host-serving-this-page>:8090, which is
+// correct for local dev (localhost) and for a server opened by IP. Set it explicitly
+// only when the gateway runs on a different host/port:
+//   window.MALIPO = { apiEndpoint: 'https://api.malipo.example' };
+window.MALIPO = { apiEndpoint: '' };

@@ -5,88 +5,205 @@
 @prefix map:   <http://example.org/mapping/malipo#> .
 
 #
-# TIER 3 — VIRTUAL KNOWLEDGE GRAPH (R2RML)
-# Exposes the live MySQL schema (Checkouts, Clusters, ClusterItems) through
-# the malipo-insights ontology WITHOUT copying rows into a triplestore.
-# Load into an OBDA engine (Ontop) alongside the T-Box; SPARQL queries are
-# rewritten to SQL at run time, so transactional data is always current and
-# the triplestore never absorbs the per-receipt write/churn.
+# TIER 3 — VIRTUAL KNOWLEDGE GRAPH (R2RML) over the REAL multi-domain schema.
+# Tables `checkouts` + `checkout_items` (normalized from the platform export by
+# deploy/ontop/etl/build_seed.py). SPARQL is rewritten to SQL at run time.
 #
-# IRI scheme: deterministic, derived from DB keys, so a virtualized row and
-# a materialized Tier-2 entity resolve to the SAME IRI and join cleanly.
-#   ClusterItem -> http://example.org/ontology/malipo-insights#item-{ClusterItemCode}
-#   Cluster     -> http://example.org/ontology/malipo-insights#cluster-{ClusterCode}
-#   Checkout    -> http://example.org/ontology/malipo-insights#checkout-{Id}
+# IRI scheme (deterministic, from business keys):
+#   Checkout -> #checkout-{checkout_id}      LineItem -> #item-{checkout_item_id}
+#   Tenant   -> #tenant-{tenant_key}         Payee    -> #payee-{biller_id}
+#   Domain   -> #domain-{transaction_domain} Theme    -> #theme-{domain_theme}
+#   Context  -> #context-{context_ref}
 #
 
 ############################################################
-## Clusters  ->  :Cluster
+## Checkouts -> :Checkout  (the universal transaction)
 ############################################################
-map:ClusterMap a rr:TriplesMap ;
-    rr:logicalTable [ rr:tableName "Clusters" ] ;
+map:CheckoutMap a rr:TriplesMap ;
+    rr:logicalTable [ rr:tableName "checkouts" ] ;
     rr:subjectMap [
-        rr:template "http://example.org/ontology/malipo-insights#cluster-{ClusterCode}" ;
-        rr:class :Cluster
+        rr:template "http://example.org/ontology/malipo-insights#checkout-{checkout_id}" ;
+        rr:class :Checkout
     ] ;
-    rr:predicateObjectMap [ rr:predicate :hasClusterCode ;
-        rr:objectMap [ rr:column "ClusterCode" ; rr:datatype xsd:string ] ] ;
-    rr:predicateObjectMap [ rr:predicate :isActive ;
-        rr:objectMap [ rr:column "IsActive" ; rr:datatype xsd:boolean ] ] .
+    rr:predicateObjectMap [ rr:predicate :hasCheckoutId ;
+        rr:objectMap [ rr:column "checkout_id" ; rr:datatype xsd:string ] ] ;
+    rr:predicateObjectMap [ rr:predicate :hasTransactionCost ;
+        rr:objectMap [ rr:column "transaction_cost" ; rr:datatype xsd:decimal ] ] ;
+    rr:predicateObjectMap [ rr:predicate :hasTransactionRef ;
+        rr:objectMap [ rr:column "transaction_ref" ; rr:datatype xsd:string ] ] ;
+    rr:predicateObjectMap [ rr:predicate :hasStatus ;
+        rr:objectMap [ rr:column "checkout_status" ; rr:datatype xsd:string ] ] ;
+    rr:predicateObjectMap [ rr:predicate :hasCheckoutType ;
+        rr:objectMap [ rr:column "checkout_type" ; rr:datatype xsd:string ] ] ;
+    rr:predicateObjectMap [ rr:predicate :hasAudience ;
+        rr:objectMap [ rr:column "checkout_audience" ; rr:datatype xsd:string ] ] ;
+    rr:predicateObjectMap [ rr:predicate :hasLifeCycle ;
+        rr:objectMap [ rr:column "checkout_life_cycle" ; rr:datatype xsd:string ] ] ;
+    rr:predicateObjectMap [ rr:predicate :hasTitle ;
+        rr:objectMap [ rr:column "title" ; rr:datatype xsd:string ] ] ;
+    rr:predicateObjectMap [ rr:predicate :hasPayerName ;
+        rr:objectMap [ rr:column "payer_name" ; rr:datatype xsd:string ] ] ;
+    rr:predicateObjectMap [ rr:predicate :createdOn ;
+        rr:objectMap [ rr:column "created_on" ; rr:datatype xsd:dateTime ] ] ;
+    # business purpose (SKOS concept IRIs; declared in the T-Box)
+    rr:predicateObjectMap [ rr:predicate :hasTransactionDomain ;
+        rr:objectMap [ rr:template "http://example.org/ontology/malipo-insights#domain-{transaction_domain}" ] ] ;
+    rr:predicateObjectMap [ rr:predicate :hasDomainTheme ;
+        rr:objectMap [ rr:template "http://example.org/ontology/malipo-insights#theme-{domain_theme}" ] ] ;
+    # raw code strings for display (Ontop serves DB triples, not the ontology's
+    # skos:prefLabel assertions, so surface the labels straight from the columns)
+    rr:predicateObjectMap [ rr:predicate :hasTransactionDomainCode ;
+        rr:objectMap [ rr:column "transaction_domain" ; rr:datatype xsd:string ] ] ;
+    rr:predicateObjectMap [ rr:predicate :hasDomainThemeCode ;
+        rr:objectMap [ rr:column "domain_theme" ; rr:datatype xsd:string ] ] ;
+    # line items (FK checkout_items.checkout_id -> checkouts.checkout_id)
+    rr:predicateObjectMap [ rr:predicate :hasLineItem ;
+        rr:objectMap [
+            rr:joinCondition [ rr:child "checkout_id" ; rr:parent "checkout_id" ] ;
+            rr:parentTriplesMap map:LineItemMap
+        ] ] ;
+    # scope boundary
+    rr:predicateObjectMap [ rr:predicate :belongsToTenant ;
+        rr:objectMap [
+            rr:joinCondition [ rr:child "tenant" ; rr:parent "tenant" ] ;
+            rr:parentTriplesMap map:TenantMap
+        ] ] ;
+    # the payee collecting
+    rr:predicateObjectMap [ rr:predicate :hasBiller ;
+        rr:objectMap [
+            rr:joinCondition [ rr:child "biller_id" ; rr:parent "biller_id" ] ;
+            rr:parentTriplesMap map:PayeeMap
+        ] ] .
+
+## Merchant-domain checkouts are ALSO :Receipt (retail specialization; same IRI).
+map:ReceiptTypeMap a rr:TriplesMap ;
+    rr:logicalTable [ rr:sqlQuery "SELECT checkout_id FROM checkouts WHERE domain_theme = 'MERCHANT'" ] ;
+    rr:subjectMap [
+        rr:template "http://example.org/ontology/malipo-insights#checkout-{checkout_id}" ;
+        rr:class :Receipt
+    ] .
 
 ############################################################
-## ClusterItems  ->  :LineItem  (the transactional observations)
-## Carries the item name, the observed unit price, and both the
-## purchase date and the clustering date. Joined to its Cluster and
-## its source Checkout by foreign key.
+## checkout_items -> :LineItem
 ############################################################
-map:ClusterItemMap a rr:TriplesMap ;
-    rr:logicalTable [ rr:tableName "ClusterItems" ] ;
+map:LineItemMap a rr:TriplesMap ;
+    rr:logicalTable [ rr:tableName "checkout_items" ] ;
     rr:subjectMap [
-        rr:template "http://example.org/ontology/malipo-insights#item-{ClusterItemCode}" ;
+        rr:template "http://example.org/ontology/malipo-insights#item-{checkout_item_id}" ;
         rr:class :LineItem
     ] ;
     rr:predicateObjectMap [ rr:predicate :hasItemName ;
-        rr:objectMap [ rr:column "Name" ; rr:datatype xsd:string ] ] ;
+        rr:objectMap [ rr:column "name" ; rr:datatype xsd:string ] ] ;
     rr:predicateObjectMap [ rr:predicate :hasUnitPrice ;
-        rr:objectMap [ rr:column "UnitPrice" ; rr:datatype xsd:decimal ] ] ;
+        rr:objectMap [ rr:column "unit_price" ; rr:datatype xsd:decimal ] ] ;
+    rr:predicateObjectMap [ rr:predicate :hasQuantity ;
+        rr:objectMap [ rr:column "quantity" ; rr:datatype xsd:integer ] ] ;
+    rr:predicateObjectMap [ rr:predicate :hasSubTotal ;
+        rr:objectMap [ rr:column "sub_total" ; rr:datatype xsd:decimal ] ] ;
+    rr:predicateObjectMap [ rr:predicate :hasDescription ;
+        rr:objectMap [ rr:column "description" ; rr:datatype xsd:string ] ] ;
     rr:predicateObjectMap [ rr:predicate :hasCheckoutDate ;
-        rr:objectMap [ rr:column "CheckoutDate" ; rr:datatype xsd:dateTime ] ] ;
-    # assignment edge to the cluster (FK ClusterItems.ClusterId -> Clusters.Id)
+        rr:objectMap [ rr:column "created_on" ; rr:datatype xsd:dateTime ] ] ;
+    # cluster assignment (empty until the ML loop populates item_clusters)
     rr:predicateObjectMap [ rr:predicate :assignedToCluster ;
         rr:objectMap [
-            rr:joinCondition [ rr:child "ClusterId" ; rr:parent "Id" ] ;
-            rr:parentTriplesMap map:ClusterMap
+            rr:joinCondition [ rr:child "checkout_item_id" ; rr:parent "checkout_item_id" ] ;
+            rr:parentTriplesMap map:ItemClusterMap
         ] ] .
 
 ############################################################
-## Checkouts  ->  :Receipt
-## Only Id + CheckoutData (a JSON blob) are columns. The blob is where
-## merchant/biller/vehicle/VAT/line-item detail actually lives — see the
-## NOTE below: those are extracted into Tier-2 context, not surfaced here.
+## Tenant (distinct; tenant_key sanitizes '*' for the IRI)
 ############################################################
-map:CheckoutMap a rr:TriplesMap ;
-    rr:logicalTable [ rr:tableName "Checkouts" ] ;
+map:TenantMap a rr:TriplesMap ;
+    rr:logicalTable [ rr:sqlQuery "SELECT DISTINCT tenant, REPLACE(tenant,'*','_wild_') AS tenant_key FROM checkouts" ] ;
     rr:subjectMap [
-        rr:template "http://example.org/ontology/malipo-insights#checkout-{Id}" ;
-        rr:class :Receipt
+        rr:template "http://example.org/ontology/malipo-insights#tenant-{tenant_key}" ;
+        rr:class :Tenant
     ] ;
-    rr:predicateObjectMap [ rr:predicate :hasCheckoutId ;
-        rr:objectMap [ rr:column "Id" ; rr:datatype xsd:string ] ] ;
-    # a receipt has the line items whose CheckoutId FK points back to it
-    rr:predicateObjectMap [ rr:predicate :hasLineItem ;
-        rr:objectMap [
-            rr:joinCondition [ rr:child "Id" ; rr:parent "CheckoutId" ] ;
-            rr:parentTriplesMap map:ClusterItemMap
-        ] ] .
+    rr:predicateObjectMap [ rr:predicate :hasTenantId ;
+        rr:objectMap [ rr:column "tenant" ; rr:datatype xsd:string ] ] .
 
-#
-# NOTE — the contextual-enrichment boundary (the point of the KG):
-# Checkouts.CheckoutData is an opaque longtext JSON blob. Pure R2RML cannot
-# unpack it. The structure inside it (merchant, biller, vehicle, VAT,
-# per-line vatId/discount/uom, totals) is extracted by a small ETL/parse
-# step and emitted as Tier-2 context linked to :checkout-{Id} — e.g.
-# :hasBiller, :concernsVehicle, :hasVAT, :hasTaxDetail. That extraction is
-# where the KG adds information the relational schema threw away.
-# Options: (a) MySQL JSON_TABLE view + R2RML over the view, or
-#          (b) an Ontop "lens"/SQL view that projects JSON paths to columns.
-#
+############################################################
+## Payee (distinct biller) + biller_type specializations
+############################################################
+map:PayeeMap a rr:TriplesMap ;
+    rr:logicalTable [ rr:sqlQuery "SELECT DISTINCT biller_id, biller_type FROM checkouts WHERE biller_id IS NOT NULL" ] ;
+    rr:subjectMap [
+        rr:template "http://example.org/ontology/malipo-insights#payee-{biller_id}" ;
+        rr:class :Payee
+    ] ;
+    rr:predicateObjectMap [ rr:predicate :hasBillerId ;
+        rr:objectMap [ rr:column "biller_id" ; rr:datatype xsd:string ] ] ;
+    rr:predicateObjectMap [ rr:predicate :hasBillerType ;
+        rr:objectMap [ rr:column "biller_type" ; rr:datatype xsd:string ] ] .
+
+map:CircleTypeMap a rr:TriplesMap ;
+    rr:logicalTable [ rr:sqlQuery "SELECT DISTINCT biller_id FROM checkouts WHERE biller_type = 'CIRCLE' AND biller_id IS NOT NULL" ] ;
+    rr:subjectMap [ rr:template "http://example.org/ontology/malipo-insights#payee-{biller_id}" ; rr:class :Circle ] .
+
+map:MerchantTypeMap a rr:TriplesMap ;
+    rr:logicalTable [ rr:sqlQuery "SELECT DISTINCT biller_id FROM checkouts WHERE biller_type = 'MERCHANT' AND biller_id IS NOT NULL" ] ;
+    rr:subjectMap [ rr:template "http://example.org/ontology/malipo-insights#payee-{biller_id}" ; rr:class :Merchant ] .
+
+map:PersonTypeMap a rr:TriplesMap ;
+    rr:logicalTable [ rr:sqlQuery "SELECT DISTINCT biller_id FROM checkouts WHERE biller_type = 'USER' AND biller_id IS NOT NULL" ] ;
+    rr:subjectMap [ rr:template "http://example.org/ontology/malipo-insights#payee-{biller_id}" ; rr:class :PersonPayee ] .
+
+############################################################
+## Cluster (future ML loop; tables empty for now)
+############################################################
+map:ClusterMap a rr:TriplesMap ;
+    rr:logicalTable [ rr:tableName "clusters" ] ;
+    rr:subjectMap [
+        rr:template "http://example.org/ontology/malipo-insights#cluster-{cluster_code}" ;
+        rr:class :Cluster
+    ] ;
+    rr:predicateObjectMap [ rr:predicate :hasClusterCode ;
+        rr:objectMap [ rr:column "cluster_code" ; rr:datatype xsd:string ] ] ;
+    rr:predicateObjectMap [ rr:predicate :isActive ;
+        rr:objectMap [ rr:column "is_active" ; rr:datatype xsd:boolean ] ] .
+
+map:ItemClusterMap a rr:TriplesMap ;
+    rr:logicalTable [ rr:tableName "item_clusters" ] ;
+    rr:subjectMap [
+        rr:template "http://example.org/ontology/malipo-insights#cluster-{cluster_code}" ;
+        rr:class :Cluster
+    ] .
+
+############################################################
+## Payment context — typed stub links from additional_data refs.
+## One edge map (Checkout -> context) + one typing map per context_type.
+############################################################
+map:CheckoutContextMap a rr:TriplesMap ;
+    rr:logicalTable [ rr:sqlQuery "SELECT checkout_id, context_ref FROM checkouts WHERE context_ref IS NOT NULL" ] ;
+    rr:subjectMap [ rr:template "http://example.org/ontology/malipo-insights#checkout-{checkout_id}" ; rr:class :Checkout ] ;
+    rr:predicateObjectMap [ rr:predicate :hasPaymentContext ;
+        rr:objectMap [ rr:template "http://example.org/ontology/malipo-insights#context-{context_ref}" ] ] .
+
+map:CtxLoanMap a rr:TriplesMap ;
+    rr:logicalTable [ rr:sqlQuery "SELECT DISTINCT context_ref FROM checkouts WHERE context_type = 'loan' AND context_ref IS NOT NULL" ] ;
+    rr:subjectMap [ rr:template "http://example.org/ontology/malipo-insights#context-{context_ref}" ; rr:class :Loan ] .
+map:CtxPolicyMap a rr:TriplesMap ;
+    rr:logicalTable [ rr:sqlQuery "SELECT DISTINCT context_ref FROM checkouts WHERE context_type = 'policy' AND context_ref IS NOT NULL" ] ;
+    rr:subjectMap [ rr:template "http://example.org/ontology/malipo-insights#context-{context_ref}" ; rr:class :InsurancePolicy ] .
+map:CtxPledgeMap a rr:TriplesMap ;
+    rr:logicalTable [ rr:sqlQuery "SELECT DISTINCT context_ref FROM checkouts WHERE context_type = 'fundraiser_pledge' AND context_ref IS NOT NULL" ] ;
+    rr:subjectMap [ rr:template "http://example.org/ontology/malipo-insights#context-{context_ref}" ; rr:class :FundraiserPledge ] .
+map:CtxReservationMap a rr:TriplesMap ;
+    rr:logicalTable [ rr:sqlQuery "SELECT DISTINCT context_ref FROM checkouts WHERE context_type = 'reservation' AND context_ref IS NOT NULL" ] ;
+    rr:subjectMap [ rr:template "http://example.org/ontology/malipo-insights#context-{context_ref}" ; rr:class :Reservation ] .
+map:CtxExperienceMap a rr:TriplesMap ;
+    rr:logicalTable [ rr:sqlQuery "SELECT DISTINCT context_ref FROM checkouts WHERE context_type = 'experience' AND context_ref IS NOT NULL" ] ;
+    rr:subjectMap [ rr:template "http://example.org/ontology/malipo-insights#context-{context_ref}" ; rr:class :Experience ] .
+map:CtxCircleMap a rr:TriplesMap ;
+    rr:logicalTable [ rr:sqlQuery "SELECT DISTINCT context_ref FROM checkouts WHERE context_type = 'circle' AND context_ref IS NOT NULL" ] ;
+    rr:subjectMap [ rr:template "http://example.org/ontology/malipo-insights#context-{context_ref}" ; rr:class :CircleRef ] .
+map:CtxMerchantMap a rr:TriplesMap ;
+    rr:logicalTable [ rr:sqlQuery "SELECT DISTINCT context_ref FROM checkouts WHERE context_type = 'merchant' AND context_ref IS NOT NULL" ] ;
+    rr:subjectMap [ rr:template "http://example.org/ontology/malipo-insights#context-{context_ref}" ; rr:class :MerchantRef ] .
+map:CtxFeeMap a rr:TriplesMap ;
+    rr:logicalTable [ rr:sqlQuery "SELECT DISTINCT context_ref FROM checkouts WHERE context_type = 'fee' AND context_ref IS NOT NULL" ] ;
+    rr:subjectMap [ rr:template "http://example.org/ontology/malipo-insights#context-{context_ref}" ; rr:class :Fee ] .
+map:CtxPackageMap a rr:TriplesMap ;
+    rr:logicalTable [ rr:sqlQuery "SELECT DISTINCT context_ref FROM checkouts WHERE context_type = 'package' AND context_ref IS NOT NULL" ] ;
+    rr:subjectMap [ rr:template "http://example.org/ontology/malipo-insights#context-{context_ref}" ; rr:class :Package ] .

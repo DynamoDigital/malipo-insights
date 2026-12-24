@@ -786,3 +786,157 @@ proc:contactPhone owl:equivalentProperty schema:telephone .
 :Server       :kgTier "tier-2-reference" ; :implementationStatus "spec-only"   ; :dbSource "annex §6 hardware table; infra config, not DB" .
 :TaxDetail    :kgTier "tier-2-reference" ; :implementationStatus "partial"     ; :dbSource "CheckoutData VAT / per-item vatId (JSON); no tax table" .
 :GeographicRegion :kgTier "tier-2-reference" ; :implementationStatus "spec-only" ; :dbSource "roadmap (IMG_2416 geo-plot vision)" .
+
+##########################################################################
+## DOMAIN GENERALIZATION — the real multi-domain checkout model.
+##
+## The live Malipo platform is NOT only retail receipts: it is group-payments
+## across six business lines — chama contributions, lending, fundraising
+## (harambee), merchant/retail, events/experiences and insurance. The retail
+## :Receipt we modeled first is ONE specialization. This section lifts the shared
+## shape up into general classes and makes Receipt/Merchant siblings of the new
+## domain types, without dropping the eTIMS merchant work above.
+##
+## Source: data/checkouts_with_items.csv -> normalized tables `checkouts` /
+## `checkout_items` (see deploy/ontop/etl/build_seed.py). dbSource notes below
+## point at those columns.
+##########################################################################
+
+## ---- The universal transaction ----
+:Checkout a owl:Class ;
+    rdfs:label "Checkout" ;
+    rdfs:comment "A payment request from a payer toward a :Payee, for a purpose (its :TransactionDomain), itemized into :LineItem(s), owned by a :Tenant. The general superclass; a merchant :Receipt is the retail specialization." ;
+    rdfs:subClassOf schema:Order ;
+    :kgTier "tier-3-virtual" ; :implementationStatus "implemented" ; :dbSource "checkouts table" .
+
+## Receipt (and hence every commercial document) is a specialization of Checkout.
+:CommercialDocument rdfs:subClassOf :Checkout .
+
+## ---- Payee hierarchy (generalizes :Biller / :Merchant; mirrors biller_type) ----
+:Payee a owl:Class ;
+    rdfs:label "Payee" ;
+    rdfs:subClassOf schema:Organization ;
+    rdfs:comment "The party a checkout pays. Subtypes mirror biller_type: CIRCLE -> :Circle, MERCHANT -> :Merchant, USER -> :PersonPayee." ;
+    :kgTier "tier-3-virtual" ; :implementationStatus "implemented" ; :dbSource "checkouts.biller_id / biller_type" .
+
+:Circle a owl:Class ;
+    rdfs:label "Circle" ;
+    rdfs:subClassOf :Payee , foaf:Group ;
+    rdfs:comment "A collective that pools and disburses money among a defined group — the generalization of a Kenyan chama (table-banking group) or harambee (pooled fundraising). Collects contributions, issues loans, runs fundraisers. biller_type = CIRCLE." .
+
+:Chama a owl:Class ;
+    rdfs:label "Chama" ;
+    rdfs:subClassOf :Circle ;
+    rdfs:comment "A table-banking / merry-go-round savings group: members contribute on a schedule and the pool is loaned out or rotated." .
+
+:Harambee a owl:Class ;
+    rdfs:label "Harambee" ;
+    rdfs:subClassOf :Circle ;
+    rdfs:comment "A pooled fundraising effort for a specific purpose (bereavement, education, projects) — contributions from friends/family/community." .
+
+:PersonPayee a owl:Class ;
+    rdfs:label "Person payee" ;
+    rdfs:subClassOf :Payee , foaf:Person ;
+    rdfs:comment "An individual receiving a payment (P2P). biller_type = USER." .
+
+:Merchant rdfs:subClassOf :Payee .
+:Biller   rdfs:subClassOf :Payee .
+
+## ---- Tenant (the data-isolation / scope boundary) ----
+:Tenant a owl:Class ;
+    rdfs:label "Tenant" ;
+    rdfs:subClassOf schema:Organization ;
+    rdfs:comment "The operator that owns a set of checkouts (e.g. 'duara', 'gor-mahia'). The server-side scope boundary: a user is scoped to their tenant. Orthogonal to :TransactionDomain — one tenant may span several business lines." ;
+    :kgTier "tier-3-virtual" ; :implementationStatus "implemented" ; :dbSource "checkouts.tenant" .
+
+:belongsToTenant a owl:ObjectProperty ;
+    rdfs:label "belongs to tenant" ;
+    rdfs:domain :Checkout ; rdfs:range :Tenant ;
+    rdfs:comment "Links a checkout to its owning tenant. The gateway enforces access by filtering on the tenant's :hasTenantId." .
+
+:hasTenantId a owl:DatatypeProperty ;
+    rdfs:label "tenant id" ;
+    rdfs:domain :Tenant ; rdfs:range xsd:string ;
+    rdfs:comment "The tenant slug (checkouts.tenant). The scope value held in the gateway's app_users.tenant_id." .
+
+## ---- Transaction domain (SKOS scheme: 12 domains grouped into 6 themes) ----
+:TransactionDomain a owl:Class ; rdfs:label "Transaction domain" ;
+    rdfs:subClassOf skos:Concept ;
+    rdfs:comment "The business purpose of a checkout (transaction_domain), e.g. CHAMA_CONTRIBUTION." .
+:DomainTheme a owl:Class ; rdfs:label "Domain theme" ;
+    rdfs:subClassOf skos:Concept ;
+    rdfs:comment "A coarse grouping of transaction domains into a business line." .
+
+:hasTransactionDomain a owl:ObjectProperty ;
+    rdfs:label "has transaction domain" ;
+    rdfs:domain :Checkout ; rdfs:range :TransactionDomain .
+:hasDomainTheme a owl:ObjectProperty ;
+    rdfs:label "has domain theme" ;
+    rdfs:domain :Checkout ; rdfs:range :DomainTheme ;
+    rdfs:comment "Convenience direct link to the theme; also reachable via :hasTransactionDomain / skos:broader." .
+
+:TransactionDomainScheme a skos:ConceptScheme ; rdfs:label "Malipo transaction domains" .
+
+## themes
+:theme-CHAMA       a :DomainTheme ; skos:prefLabel "Chama / Circle" ; skos:inScheme :TransactionDomainScheme .
+:theme-LENDING     a :DomainTheme ; skos:prefLabel "Lending" ; skos:inScheme :TransactionDomainScheme .
+:theme-FUNDRAISING a :DomainTheme ; skos:prefLabel "Fundraising / Harambee" ; skos:inScheme :TransactionDomainScheme .
+:theme-MERCHANT    a :DomainTheme ; skos:prefLabel "Merchant / Retail" ; skos:inScheme :TransactionDomainScheme .
+:theme-EVENTS      a :DomainTheme ; skos:prefLabel "Events / Experiences" ; skos:inScheme :TransactionDomainScheme .
+:theme-INSURANCE   a :DomainTheme ; skos:prefLabel "Insurance" ; skos:inScheme :TransactionDomainScheme .
+:theme-OTHER       a :DomainTheme ; skos:prefLabel "Other" ; skos:inScheme :TransactionDomainScheme .
+
+## domains -> broader theme
+:domain-CHAMA_CONTRIBUTION a :TransactionDomain ; skos:prefLabel "Chama contribution" ; skos:inScheme :TransactionDomainScheme ; skos:broader :theme-CHAMA .
+:domain-CHAMA_LOAN_REPAYMENT a :TransactionDomain ; skos:prefLabel "Chama loan repayment" ; skos:inScheme :TransactionDomainScheme ; skos:broader :theme-LENDING .
+:domain-CHAMA_FEE_PAYMENT a :TransactionDomain ; skos:prefLabel "Chama fee payment" ; skos:inScheme :TransactionDomainScheme ; skos:broader :theme-CHAMA .
+:domain-LOAN_REPAYMENT a :TransactionDomain ; skos:prefLabel "Loan repayment" ; skos:inScheme :TransactionDomainScheme ; skos:broader :theme-LENDING .
+:domain-P2P_LOAN_REPAYMENT a :TransactionDomain ; skos:prefLabel "P2P loan repayment" ; skos:inScheme :TransactionDomainScheme ; skos:broader :theme-LENDING .
+:domain-FUNDRAISER_DONATION a :TransactionDomain ; skos:prefLabel "Fundraiser donation" ; skos:inScheme :TransactionDomainScheme ; skos:broader :theme-FUNDRAISING .
+:domain-FUNDRAISER_EXPERIENCE_DONATION a :TransactionDomain ; skos:prefLabel "Fundraiser experience donation" ; skos:inScheme :TransactionDomainScheme ; skos:broader :theme-FUNDRAISING .
+:domain-MERCHANT_PAYMENT a :TransactionDomain ; skos:prefLabel "Merchant payment" ; skos:inScheme :TransactionDomainScheme ; skos:broader :theme-MERCHANT .
+:domain-MERCHANT_MPESA a :TransactionDomain ; skos:prefLabel "Merchant M-Pesa" ; skos:inScheme :TransactionDomainScheme ; skos:broader :theme-MERCHANT .
+:domain-MERCHANT_FEE_PAYMENT a :TransactionDomain ; skos:prefLabel "Merchant fee payment" ; skos:inScheme :TransactionDomainScheme ; skos:broader :theme-MERCHANT .
+:domain-EVENT_EXPERIENCE_RESERVATION_PAYMENT a :TransactionDomain ; skos:prefLabel "Event / experience reservation" ; skos:inScheme :TransactionDomainScheme ; skos:broader :theme-EVENTS .
+:domain-LAST_EXPENSE_EXPERIENCE_POLICY_PAYMENT a :TransactionDomain ; skos:prefLabel "Last-expense / policy payment" ; skos:inScheme :TransactionDomainScheme ; skos:broader :theme-INSURANCE .
+
+## ---- Payment context (typed stub links from additional_data references) ----
+## We don't yet have the detail tables for these references; model each as a typed
+## stub resource so the join is ready the moment those tables arrive.
+:PaymentContext a owl:Class ; rdfs:label "Payment context" ;
+    rdfs:comment "A domain object a checkout references (a loan, policy, pledge, reservation, circle, merchant...). Stub: identified by its id, details to be joined later." .
+:Loan             a owl:Class ; rdfs:subClassOf :PaymentContext ; rdfs:label "Loan" .
+:InsurancePolicy  a owl:Class ; rdfs:subClassOf :PaymentContext ; rdfs:label "Insurance policy" .
+:FundraiserPledge a owl:Class ; rdfs:subClassOf :PaymentContext ; rdfs:label "Fundraiser pledge" .
+:Reservation      a owl:Class ; rdfs:subClassOf :PaymentContext ; rdfs:label "Reservation" .
+:Experience       a owl:Class ; rdfs:subClassOf :PaymentContext ; rdfs:label "Experience" .
+:Package          a owl:Class ; rdfs:subClassOf :PaymentContext ; rdfs:label "Package" .
+:Fee              a owl:Class ; rdfs:subClassOf :PaymentContext ; rdfs:label "Fee" .
+:CircleRef        a owl:Class ; rdfs:subClassOf :PaymentContext ; rdfs:label "Circle reference" .
+:MerchantRef      a owl:Class ; rdfs:subClassOf :PaymentContext ; rdfs:label "Merchant reference" .
+
+:hasPaymentContext a owl:ObjectProperty ;
+    rdfs:label "has payment context" ;
+    rdfs:domain :Checkout ; rdfs:range :PaymentContext ;
+    rdfs:comment "Links a checkout to the domain object it settles/contributes to (from additional_data: loanId, policyId, fundraiserPledgeId, reservationId, circleId, merchantId...)." .
+
+## ---- Checkout attributes ----
+:hasBillerId a owl:DatatypeProperty ; rdfs:label "biller id" ; rdfs:domain :Payee ; rdfs:range xsd:string ; rdfs:comment "checkouts.biller_id." .
+:hasTransactionCost a owl:DatatypeProperty ; rdfs:label "transaction cost" ; rdfs:domain :Checkout ; rdfs:range xsd:decimal ; rdfs:comment "checkouts.transaction_cost." .
+:hasTransactionRef a owl:DatatypeProperty ; rdfs:label "transaction ref" ; rdfs:domain :Checkout ; rdfs:range xsd:string .
+:hasStatus a owl:DatatypeProperty ; rdfs:label "status" ; rdfs:domain :Checkout ; rdfs:range xsd:string ; rdfs:comment "checkouts.checkout_status." .
+:hasCheckoutType a owl:DatatypeProperty ; rdfs:label "checkout type" ; rdfs:domain :Checkout ; rdfs:range xsd:string .
+:hasAudience a owl:DatatypeProperty ; rdfs:label "audience" ; rdfs:domain :Checkout ; rdfs:range xsd:string .
+:hasLifeCycle a owl:DatatypeProperty ; rdfs:label "life cycle" ; rdfs:domain :Checkout ; rdfs:range xsd:string .
+:hasTitle a owl:DatatypeProperty ; rdfs:label "title" ; rdfs:domain :Checkout ; rdfs:range xsd:string .
+:hasPayerName a owl:DatatypeProperty ; rdfs:label "payer name" ; rdfs:domain :Checkout ; rdfs:range xsd:string ; rdfs:comment "additional_data.payerName." .
+
+## ---- role alignment: the biller IS the payee ----
+:hasBiller rdfs:subPropertyOf :hasPayee .
+
+## Raw display codes (surfaced straight from checkouts columns; the SKOS concept
+## IRIs above remain the semantic representation).
+:hasTransactionDomainCode a owl:DatatypeProperty ; rdfs:label "transaction domain code" ;
+    rdfs:domain :Checkout ; rdfs:range xsd:string ; rdfs:comment "checkouts.transaction_domain, e.g. CHAMA_CONTRIBUTION." .
+:hasDomainThemeCode a owl:DatatypeProperty ; rdfs:label "domain theme code" ;
+    rdfs:domain :Checkout ; rdfs:range xsd:string ; rdfs:comment "checkouts.domain_theme, e.g. CHAMA." .
