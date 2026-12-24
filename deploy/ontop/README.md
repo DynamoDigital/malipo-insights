@@ -5,6 +5,10 @@ using [Ontop](https://ontop-vkg.org/). SPARQL queries are rewritten to SQL at
 run time — no triples are copied. This is the prerequisite for every analytics
 module (see [`../../docs/kg-modules-roadmap.md`](../../docs/kg-modules-roadmap.md)).
 
+> **Deploying the full service (endpoint + dashboard) for the team?** Use
+> [`../README.md`](../README.md) — the one-stop deploy guide. This file documents
+> the Ontop endpoint specifically.
+
 ## What this serves
 
 - **T-Box** (`ontology/malipo-insights.tbox.ttl`) — the schema.
@@ -25,12 +29,10 @@ module (see [`../../docs/kg-modules-roadmap.md`](../../docs/kg-modules-roadmap.m
 ## Prerequisites
 
 1. **Docker** (with Compose v2).
-2. A **JDBC driver jar** in `./jdbc/` — MariaDB Connector/J 3.5.3:
-   ```bash
-   mkdir -p jdbc
-   curl -L --fail -o jdbc/mariadb-java-client-3.5.3.jar \
-     "https://repo1.maven.org/maven2/org/mariadb/jdbc/mariadb-java-client/3.5.3/mariadb-java-client-3.5.3.jar"
-   ```
+
+The MariaDB JDBC driver is **baked into the Ontop image at build time** (see
+[`Dockerfile`](Dockerfile)) — no manual jar download needed. To bump the driver
+version, change `MARIADB_JDBC_VERSION` in the `Dockerfile`.
 
 ## Setup (self-contained dev — default)
 
@@ -38,11 +40,12 @@ module (see [`../../docs/kg-modules-roadmap.md`](../../docs/kg-modules-roadmap.m
 cd deploy/ontop
 cp ontop.properties.example ontop.properties   # no edits needed for dev mode
 cp .env.example .env
-docker compose up -d
+docker compose up -d --build
 ```
 
 Compose starts MariaDB first (waits for its healthcheck), then Ontop.
 The DB is seeded with 2 clusters, 2 checkouts, and 4 line items on first boot.
+(`--build` is needed the first time so the Ontop image is built with the driver.)
 
 ## Verify (definition of done)
 
@@ -73,8 +76,8 @@ MariaDB. The schema (`Clusters`, `ClusterItems`, `Checkouts`) is identical — t
 
 - **Ontop exits immediately** — MariaDB may not be healthy yet. Run
   `docker compose logs db` to see its startup progress.
-- **`No suitable driver`** — the jar isn't in `./jdbc/`, or the filename doesn't
-  match what `jdbc.driver` expects.
+- **`No suitable driver`** — the Ontop image wasn't built with the driver. Rebuild
+  with `docker compose up -d --build` (the jar is baked in via the `Dockerfile`).
 - **`results.bindings` is empty** — the endpoint is up but the DB has no
   `ClusterItems` rows. For the dev stack this shouldn't happen (seed data is
   loaded); if it does, run `docker compose down -v` to wipe the volume and

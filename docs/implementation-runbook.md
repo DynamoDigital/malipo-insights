@@ -11,8 +11,8 @@ The sequenced, step-by-step build for the five workstreams. Companion docs:
 | Phase | Workstream | Runs where | Status |
 |---|---|---|---|
 | 1 | Oracle Cloud VM — host current stack | Your cloud account + SSH | ⬜ |
-| 2 | `CheckoutData` JSON extraction + tenancy | Repo (code) | ⬜ |
-| 3 | Visualization dashboard (KG + outputs) | Repo (code) | ⬜ |
+| 2 | `CheckoutData` JSON extraction + tenancy | Repo (code) | ✅ |
+| 3 | Visualization dashboard (KG + outputs) | Repo (code) | 🟡 |
 | 4 | `ML_Anomalies` write-back loop | Repo (code) | ⬜ |
 | 5 | PyKEEN recommendation pipeline | Repo (code) | ⬜ |
 
@@ -121,22 +121,24 @@ mkdir -p ~/malipo && tar xzf ~/malipo.tgz -C ~/malipo
 ```
 **Option B — `git clone`** if/when the repo is pushed to a remote.
 
-### 1.6 JDBC jar + bring it up
+### 1.6 Bring it up
+The MariaDB JDBC driver is baked into the Ontop image at build (see
+`deploy/ontop/Dockerfile`), so no manual jar download is needed.
 ```bash
 cd ~/malipo/deploy/ontop
-mkdir -p jdbc
-curl -L --fail -o jdbc/mariadb-java-client-3.5.3.jar \
-  "https://repo1.maven.org/maven2/org/mariadb/jdbc/mariadb-java-client/3.5.3/mariadb-java-client-3.5.3.jar"
-cp ontop.properties.example ontop.properties    # self-contained dev stack — no edits
-cp .env.example .env
-docker compose up -d
-docker compose logs -f ontop        # wait for "Started OntopEndpointApplication"
+cp ontop.properties.example ontop.properties    # self-contained stack — no edits
+cp .env.example .env                             # leave DASHBOARD_SPARQL_ENDPOINT blank → auto-detect
+docker compose up -d --build                     # builds Ontop (+jar) and the dashboard
+docker compose logs -f ontop                     # wait for "Started OntopEndpointApplication"
 ```
 
 ### 1.7 Verify + share
 - Browse to **http://<PUBLIC_IP>:8080** — the Ontop SPARQL UI.
 - `./smoke-test.sh http://<PUBLIC_IP>:8080/sparql` → 4 seed rows = **done**.
-- Share `http://<PUBLIC_IP>:8080` with the team.
+- Browse to **http://<PUBLIC_IP>:8088** — the KG dashboard (auto-detects the :8080
+  endpoint from the host you opened it on; no config edit needed).
+- Share both URLs with the team. (Open **8080 and 8088** in the security list +
+  `iptables` per §1.3.)
 
 > **Security (you chose "open for dev seed data").** Fine while it's seed data. Before
 > real invoice data loads: restrict the 8080 ingress to the team's IP range, and put
@@ -196,6 +198,25 @@ maps in `ontology/mappings/malipo-r2rml.ttl`.
 **Done when:** a SPARQL query returns receipts filtered to one merchant, with VAT and
 vehicle context, over live data.
 
+> **Status (done):** extraction is implemented via a `v_checkout_parties` view
+> (`deploy/ontop/init-db/02_checkout_views.sql`, `JSON_EXTRACT`/`JSON_UNQUOTE` —
+> MariaDB 10.4 has no `JSON_TABLE`) + R2RML maps emitting `:Biller`/`:Merchant`,
+> `:Vehicle`, `:TaxDetail` and `:hasVAT`. Seed is an enriched nested Kenyan/eTIMS
+> shape (tolerant view falls back to the old flat keys). The dashboard shows
+> Merchant/Vehicle nodes and a merchant filter.
+>
+> **Server-side tenant enforcement: DONE.** A self-hosted FastAPI gateway
+> (`deploy/gateway/`) fronts Ontop (now bound to localhost). The dashboard reads via
+> `GET /graph`; the gateway *owns* the query and injects a mandatory scope filter
+> (`?receipt :hasBiller ?p . ?p :hasTaxId "<user PIN>"`), so a user cannot read outside
+> their scope — the client never sends SPARQL. Scope is configurable
+> (`SCOPE_MODE=biller|tenant|none`, default `biller`; flip to `tenant` once a
+> tenant/org field exists by repointing `SCOPE_SUBJECT`/`SCOPE_PREDICATE`). Admins
+> bypass scoping and assign scopes via `PATCH /admin/users/{id}`; first registrant is
+> admin. Raw `POST /sparql` is admin-only. See `deploy/README.md` → *Multi-tenant data
+> scoping*. **Still open:** benchmark anonymization (k-anonymized cross-tenant price
+> comparisons).
+
 ---
 
 ## Phase 3 — Visualization dashboard (KG + outputs)
@@ -208,10 +229,15 @@ so **no backend is required** for read-only views. Lives in `deploy/dashboard/`.
 > accessibility) before writing chart code.
 
 ### 3.1 Stack
-- Static `index.html` + vanilla JS (or a small Vite/React app) — no server needed.
-- **Charts:** a charting lib (e.g. Chart.js / Recharts) for distributions and trends.
-- **Graph viz:** **Cytoscape.js** (or Sigma.js) for node-link views.
-- Fetches via `POST <endpoint>/sparql` with `Accept: application/sparql-results+json`.
+- **Built:** React + Vite app in [`deploy/dashboard/`](../deploy/dashboard/), served by an
+  nginx service added to the compose stack (`dashboard`, default host port **8088**).
+- **Graph viz:** **Cytoscape.js** (`fcose` force layout) — the force-directed explorer
+  matching the sample screenshots: `weight ≥` slider, Expand All / Reset, search box,
+  type-color legend, and a right-hand detail panel on node click.
+- **Charts:** **Recharts** — spend-by-cluster, price band per item, spend trend.
+- Browser calls the SPARQL endpoint directly (CORS `*`); no backend. The endpoint URL
+  is injected at container start from `DASHBOARD_SPARQL_ENDPOINT` (see `.env.example`),
+  so local vs VM is a one-line env change, no rebuild.
 
 ### 3.2 Views (map to roadmap modules)
 | Panel | Source module | Query shape |
@@ -224,14 +250,27 @@ so **no backend is required** for read-only views. Lives in `deploy/dashboard/`.
 | **Outputs panel** | Phase 4/5 | list `:Anomaly` (1001/1002) and `:Recommendation`/`:recommendsMerchant` |
 
 ### 3.3 Steps
-- [ ] `deploy/dashboard/index.html` scaffold + endpoint config (point at the VM URL).
-- [ ] SPARQL client helper (POST + parse bindings → JS objects).
-- [ ] Spend-by-cluster bar + price-band (Module 1) — works on the **current** endpoint.
-- [ ] Cluster explorer node-link (Module 3) — current endpoint.
-- [ ] Supplier bipartite graph (Module 2) — after Phase 2.
+- [x] `deploy/dashboard/` React+Vite scaffold + runtime endpoint config (`config.js` via
+      `SPARQL_ENDPOINT` env at container start).
+- [x] SPARQL client helper (`src/sparql.js`, POST + flatten bindings → JS objects).
+- [x] Spend-by-cluster bar + price band (Recharts) — works on the **current** endpoint.
+- [x] Spend trend line — current endpoint.
+- [x] Cluster/Receipt/LineItem node-link explorer (Cytoscape `fcose`) + detail panel.
+- [x] Served via the `dashboard` nginx service in `deploy/ontop/docker-compose.yml`.
+- [ ] Supplier bipartite graph (Module 2) — after Phase 2 (`:Merchant` nodes).
 - [ ] Outputs panel reading `:Anomaly` / `:Recommendation` — after Phase 4/5.
-- [ ] Serve it: either open the file locally, or add an `nginx` service to compose to
-      publish it next to Ontop on the VM.
+
+**Run it locally:** `cd deploy/ontop && docker compose up -d --build` → open
+**http://localhost:8088** (SPARQL UI stays at :8080). For dev with hot reload:
+`cd deploy/dashboard && npm install && npm run dev`.
+
+**On the VM:** set `DASHBOARD_SPARQL_ENDPOINT=http://<PUBLIC_IP>:8080/sparql` in `.env`,
+open the dashboard port (e.g. 8088) in BOTH the Oracle security list and the instance
+`iptables` (same two-layer gotcha as §1.3), then `docker compose up -d --build`. Share
+**http://<PUBLIC_IP>:8088**.
+
+> **x86 micro (1 GB):** the Vite build is memory-heavy and may OOM on the micro VM.
+> Build `dist/` on your Mac (or the A1), or add swap (§1.2b) before `--build`.
 
 **Done when:** opening the dashboard shows live cluster spend, a price band per item,
 a cluster graph, and (as later phases land) the ML outputs — all from the endpoint.
