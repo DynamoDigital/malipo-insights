@@ -215,6 +215,22 @@ body { background: var(--page); }
   padding: 8px 10px;
   margin-bottom: 12px;
 }
+.login-notice {
+  font-size: 12px;
+  color: #0a7d5a;
+  background: #e7f7f0;
+  border-radius: 7px;
+  padding: 8px 10px;
+  margin-bottom: 12px;
+}
+.login-card select {
+  width: 100%;
+  padding: 9px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  margin-bottom: 12px;
+  font-size: 14px;
+}
 
 /* signed-in user block in the toolbar */
 .toolbar-user { display: flex; align-items: center; gap: 10px; margin-left: auto; }

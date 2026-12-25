@@ -59,6 +59,12 @@ services:
       JWT_SECRET: "${JWT_SECRET:-change-me-in-prod}"
       ALLOW_OPEN_REGISTRATION: "${ALLOW_OPEN_REGISTRATION:-true}"
       ALLOW_SELF_SCOPE: "${ALLOW_SELF_SCOPE:-false}"
+      # Identity provider: malipo (default) | local
+      AUTH_MODE: "${AUTH_MODE:-malipo}"
+      MALIPO_BASE_URL: "${MALIPO_BASE_URL:-https://api.dev.malipo.org}"
+      MALIPO_CLIENT_ID: "${MALIPO_CLIENT_ID:-}"
+      MALIPO_CLIENT_SECRET: "${MALIPO_CLIENT_SECRET:-}"
+      ADMIN_EMAILS: "${ADMIN_EMAILS:-}"
       SCOPE_MODE: "${SCOPE_MODE:-tenant}"
       SCOPE_SUBJECT: "${SCOPE_SUBJECT:-:belongsToTenant}"
       SCOPE_PREDICATE: "${SCOPE_PREDICATE:-:hasTenantId}"

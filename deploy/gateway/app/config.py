@@ -14,6 +14,21 @@ class Settings(BaseSettings):
     # (anyone could claim any merchant) — leave false so an admin assigns scopes.
     allow_self_scope: bool = False
 
+    # ---- Identity provider ----
+    #   local  - the gateway's own app_users (bcrypt + local JWT). Legacy/offline.
+    #   malipo - authenticate against the Malipo auth API; the gateway still mints
+    #            its own session JWT for /graph + /sparql (Malipo tokens aren't
+    #            introspectable per the spec). app_users becomes the local
+    #            profile/tenant store keyed by the Malipo user.
+    auth_mode: str = "malipo"
+    # Malipo auth API (see malipo_auth/Malipo_Authentication.pdf).
+    malipo_base_url: str = "https://api.dev.malipo.org"
+    malipo_client_id: str = ""
+    malipo_client_secret: str = ""
+    # Emails granted the gateway ADMIN role (the Dynamo system admins who assign
+    # tenants/roles). Comma-separated. Admin is NOT inferred from signup order.
+    admin_emails: str = ""
+
     # ---- Per-tenant data scoping (server-side enforcement) ----
     # Mode decides how a non-admin user is restricted to their own rows:
     #   none   - no scoping; every logged-in user sees all data (single-tenant).
@@ -49,6 +64,10 @@ class Settings(BaseSettings):
     @property
     def cors_list(self) -> list[str]:
         return [o.strip() for o in self.cors_origins.split(",") if o.strip()]
+
+    @property
+    def admin_email_set(self) -> set[str]:
+        return {e.strip().lower() for e in self.admin_emails.split(",") if e.strip()}
 
 
 settings = Settings()

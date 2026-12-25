@@ -38,6 +38,7 @@ app.include_router(admin_router)
 def health():
     return {
         "status": "ok",
+        "auth_mode": settings.auth_mode,
         "open_registration": settings.allow_open_registration,
         "scope_mode": settings.scope_mode,
     }

@@ -32,22 +32,32 @@ export function logout() {
   setToken(null);
 }
 
-async function authRequest(path, email, password) {
+async function post(path, body, { auth = false } = {}) {
+  const token = auth ? getToken() : null;
   const res = await fetch(`${apiBase()}${path}`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ email, password }),
+    headers: {
+      'Content-Type': 'application/json',
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    },
+    body: JSON.stringify(body),
   });
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) {
-    throw new Error(data.detail || `${res.status} ${res.statusText}`);
-  }
+  if (!res.ok) throw new Error(data.detail || `${res.status} ${res.statusText}`);
+  return data;
+}
+
+// Login (Malipo mode: gateway authenticates against Malipo, returns a gateway JWT).
+export async function login(email, password) {
+  const data = await post('/auth/login', { email, password });
   setToken(data.access_token);
   return data.access_token;
 }
 
-export const login = (email, password) => authRequest('/auth/login', email, password);
-export const register = (email, password) => authRequest('/auth/register', email, password);
+// 2-step OTP registration (proxied to Malipo).
+export const registerRequest = (payload) => post('/auth/register/request', payload);
+export const registerValidate = (email, otp) => post('/auth/register/validate', { email, otp });
+export const resendOtp = (email, otpChannel) => post('/auth/register/resend', { email, otpChannel });
 
 export async function me() {
   const token = getToken();

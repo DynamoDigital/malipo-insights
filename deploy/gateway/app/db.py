@@ -21,9 +21,11 @@ class AppUser(Base):
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     email: Mapped[str] = mapped_column(String(255), unique=True, index=True, nullable=False)
-    password_hash: Mapped[str] = mapped_column(String(255), nullable=False)
-    # tenant scoping is wired in a later step; nullable until a tenant-ownership
-    # field exists in the checkout data.
+    # Malipo identity provider: the user's Malipo userId. Null for local-auth users.
+    malipo_user_id: Mapped[str | None] = mapped_column(String(64), nullable=True, index=True)
+    # password_hash is only used in local auth mode; null for Malipo-authenticated users.
+    password_hash: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    # tenant scoping: the tenant slug (checkouts.tenant) an admin assigns.
     tenant_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
     role: Mapped[str] = mapped_column(String(32), nullable=False, default="user")
     created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
