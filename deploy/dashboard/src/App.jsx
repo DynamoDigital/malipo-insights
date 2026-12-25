@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { fetchGraph, getEndpoint, AuthError } from './sparql.js';
 import { me, logout as doLogout } from './auth.js';
-import { buildAggregateGraph, byTheme, topPayees, byDomain, activityByMonth } from './graph.js';
+import { buildAggregateGraph, byTheme, topPayees, byDomain, activityByMonth, topClusters, anomalyCount } from './graph.js';
 import Login from './components/Login.jsx';
 import Toolbar from './components/Toolbar.jsx';
 import Explorer from './components/Explorer.jsx';
@@ -91,6 +91,8 @@ function Dashboard({ user, onLogout }) {
       payees: topPayees(rows),
       domains: byDomain(rows),
       activity: activityByMonth(rows),
+      clusters: topClusters(rows),
+      anomalies: anomalyCount(rows),
     }),
     [rows],
   );
@@ -159,7 +161,7 @@ function Dashboard({ user, onLogout }) {
         {loading && `Querying ${getEndpoint()} …`}
         {error && `Could not reach the gateway (${getEndpoint()}): ${error}`}
         {!loading && !error &&
-          `${tenantCount} tenants · ${counts.Payee} payees · ${counts.Checkout} checkouts · ${counts.LineItem} line items — tap a node to drill in`}
+          `${tenantCount} tenants · ${counts.Payee} payees · ${counts.Checkout} checkouts · ${counts.LineItem} line items${charts.anomalies > 0 ? ` · ${charts.anomalies} price flags` : ''} — tap a node to drill in`}
       </div>
     </div>
   );

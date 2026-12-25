@@ -1,5 +1,6 @@
 @prefix rr:    <http://www.w3.org/ns/r2rml#> .
 @prefix rdf:   <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix rdfs:  <http://www.w3.org/2000/01/rdf-schema#> .
 @prefix xsd:   <http://www.w3.org/2001/XMLSchema#> .
 @prefix :      <http://example.org/ontology/malipo-insights#> .
 @prefix map:   <http://example.org/mapping/malipo#> .
@@ -109,6 +110,12 @@ map:LineItemMap a rr:TriplesMap ;
         rr:objectMap [
             rr:joinCondition [ rr:child "checkout_item_id" ; rr:parent "checkout_item_id" ] ;
             rr:parentTriplesMap map:ItemClusterMap
+        ] ] ;
+    # price-anomaly flags (empty until the ML loop populates anomalies)
+    rr:predicateObjectMap [ rr:predicate :hasAnomaly ;
+        rr:objectMap [
+            rr:joinCondition [ rr:child "checkout_item_id" ; rr:parent "checkout_item_id" ] ;
+            rr:parentTriplesMap map:AnomalyMap
         ] ] .
 
 ############################################################
@@ -150,7 +157,7 @@ map:PersonTypeMap a rr:TriplesMap ;
     rr:subjectMap [ rr:template "http://example.org/ontology/malipo-insights#payee-{biller_id}" ; rr:class :PersonPayee ] .
 
 ############################################################
-## Cluster (future ML loop; tables empty for now)
+## Cluster + Anomaly (populated by the ML loop, deploy/ml)
 ############################################################
 map:ClusterMap a rr:TriplesMap ;
     rr:logicalTable [ rr:tableName "clusters" ] ;
@@ -160,6 +167,10 @@ map:ClusterMap a rr:TriplesMap ;
     ] ;
     rr:predicateObjectMap [ rr:predicate :hasClusterCode ;
         rr:objectMap [ rr:column "cluster_code" ; rr:datatype xsd:string ] ] ;
+    rr:predicateObjectMap [ rr:predicate rdfs:label ;
+        rr:objectMap [ rr:column "label" ; rr:datatype xsd:string ] ] ;
+    rr:predicateObjectMap [ rr:predicate :hasAveragePrice ;
+        rr:objectMap [ rr:column "avg_price" ; rr:datatype xsd:decimal ] ] ;
     rr:predicateObjectMap [ rr:predicate :isActive ;
         rr:objectMap [ rr:column "is_active" ; rr:datatype xsd:boolean ] ] .
 
@@ -169,6 +180,18 @@ map:ItemClusterMap a rr:TriplesMap ;
         rr:template "http://example.org/ontology/malipo-insights#cluster-{cluster_code}" ;
         rr:class :Cluster
     ] .
+
+## Anomaly flags (one :Anomaly per flagged line item).
+map:AnomalyMap a rr:TriplesMap ;
+    rr:logicalTable [ rr:tableName "anomalies" ] ;
+    rr:subjectMap [
+        rr:template "http://example.org/ontology/malipo-insights#anomaly-{anomaly_id}" ;
+        rr:class :Anomaly
+    ] ;
+    rr:predicateObjectMap [ rr:predicate :hasAnomalyCode ;
+        rr:objectMap [ rr:column "anomaly_code" ; rr:datatype xsd:string ] ] ;
+    rr:predicateObjectMap [ rr:predicate :hasAnomalyDescription ;
+        rr:objectMap [ rr:column "anomaly_description" ; rr:datatype xsd:string ] ] .
 
 ############################################################
 ## Payment context — typed stub links from additional_data refs.

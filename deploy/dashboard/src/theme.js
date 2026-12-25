@@ -31,6 +31,10 @@ export const CHART = {
   accent: '#f47230', // orange — the item's own price marker
 };
 
+// Price-anomaly accent (a distinct, high-contrast red — not a categorical slot,
+// reserved to mean "flagged"). Used for the graph ring and the anomaly chart/badge.
+export const ANOMALY = '#d6336c';
+
 // Chrome / ink (light surface — the graph canvas is white, matching the samples).
 export const INK = {
   surface: '#ffffff',

@@ -1,0 +1,11 @@
+# ML job: item clustering + price-anomaly detection (TF-IDF).
+# Pinned-ish ranges; the clusterer only needs numpy/scipy/scikit-learn + a DB driver.
+numpy>=1.26,<3
+scipy>=1.11,<2
+scikit-learn>=1.4,<2
+SQLAlchemy>=2.0,<3
+PyMySQL>=1.1,<2
+
+# ── Embeddings fallback (evaluate first; see cluster_items.py / README) ──
+# Uncomment to swap TF-IDF for sentence-embeddings in vectorize():
+# sentence-transformers>=2.7,<3

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef } from 'react';
 import cytoscape from 'cytoscape';
 import fcose from 'cytoscape-fcose';
-import { NODE_TYPES, INK } from '../theme.js';
+import { NODE_TYPES, INK, ANOMALY } from '../theme.js';
 
 cytoscape.use(fcose);
 
@@ -97,6 +97,11 @@ export default function Explorer({ elements, expanded, onToggle, search, selecte
         },
         { selector: '.hidden', style: { display: 'none' } },
         { selector: '.dim', style: { opacity: 0.18 } },
+        // price-anomaly flag: a red ring on flagged line items (and ancestors
+        // whose subtree contains a flag). Placed before sel/match so selection
+        // and search highlights still win.
+        { selector: 'node[?anomaly]', style: { 'border-width': 4, 'border-color': ANOMALY } },
+        { selector: 'node[nAnomalies > 0][level < 4]', style: { 'border-color': ANOMALY } },
         { selector: 'node.sel', style: { 'border-width': 4, 'border-color': INK.edgeHi } },
         { selector: 'edge.hl', style: { 'line-color': INK.edgeHi, 'target-arrow-color': INK.edgeHi, width: 3 } },
         { selector: 'node.match', style: { 'border-width': 4, 'border-color': '#f2a600' } },

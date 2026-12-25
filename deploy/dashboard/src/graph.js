@@ -42,6 +42,7 @@ export function buildAggregateGraph(rows) {
   const checkoutsOf = new Map(); // id -> Set(checkoutId)
   const valueOf = new Map(); // id -> number
   const itemsOf = new Map(); // id -> count
+  const anomaliesOf = new Map(); // id -> count of flagged items in subtree
 
   const ensure = (id, type, label, pid, extra = {}) => {
     if (!nodes.has(id)) {
@@ -94,15 +95,22 @@ export function buildAggregateGraph(rows) {
     for (const id of [tId, thId, pId, cId]) bump(id, checkoutId, value, false);
 
     if (itemId) {
+      const anomaly = !!(r.anomalyCode || r.anomalyDesc);
       const iId = ensure(`i:${itemId}`, 'LineItem', r.itemName || itemId, cId, {
         price: r.price != null ? num(r.price) : null,
         qty: r.qty != null ? num(r.qty, 1) : null,
         date: r.date ?? null,
         checkout: cId,
+        cluster: r.clusterLabel || null,
+        clusterAvg: r.clusterAvg != null ? num(r.clusterAvg) : null,
+        anomaly,
+        anomalyDesc: r.anomalyDesc || null,
       });
       edge(cId, iId);
       bump(iId, checkoutId, value, false);
       for (const id of [tId, thId, pId, cId]) itemsOf.set(id, itemsOf.get(id) + 1);
+      // propagate an anomaly up so ancestors can badge a flagged subtree
+      if (anomaly) for (const id of [cId, pId, thId, tId]) anomaliesOf.set(id, (anomaliesOf.get(id) || 0) + 1);
     }
   }
 
@@ -111,6 +119,7 @@ export function buildAggregateGraph(rows) {
     el.data.nCheckouts = checkoutsOf.get(id).size;
     el.data.value = round2(valueOf.get(id));
     el.data.nItems = itemsOf.get(id);
+    el.data.nAnomalies = anomaliesOf.get(id) || 0;
   }
 
   return {
@@ -184,4 +193,43 @@ export function activityByMonth(rows) {
   return [...m.entries()]
     .map(([month, s]) => ({ month, checkouts: s.size }))
     .sort((a, b) => a.month.localeCompare(b.month));
+}
+
+// ── ML loop (clusters + anomalies) ────────────────────────────────────────────
+
+// Top item clusters by number of items, with the cluster's reference (average)
+// price and how many of its items were flagged as price anomalies. Dedupes by
+// line-item IRI so an item is counted once.
+export function topClusters(rows, limit = 12) {
+  const m = new Map();
+  const seen = new Set();
+  for (const r of rows) {
+    if (!r.item || !r.clusterLabel) continue;
+    if (seen.has(r.item)) continue;
+    seen.add(r.item);
+    const k = r.clusterLabel;
+    if (!m.has(k)) m.set(k, { items: 0, anomalies: 0, avg: num(r.clusterAvg) });
+    const g = m.get(k);
+    g.items += 1;
+    if (r.anomalyCode || r.anomalyDesc) g.anomalies += 1;
+  }
+  return [...m.entries()]
+    .map(([cluster, g]) => ({
+      cluster,
+      items: g.items,
+      normal: g.items - g.anomalies,
+      anomalies: g.anomalies,
+      avgPrice: round2(g.avg),
+    }))
+    .sort((a, b) => b.items - a.items)
+    .slice(0, limit);
+}
+
+// Total count of flagged line items (unique), for the anomaly stat/badge.
+export function anomalyCount(rows) {
+  const seen = new Set();
+  for (const r of rows) {
+    if (r.item && (r.anomalyCode || r.anomalyDesc)) seen.add(r.item);
+  }
+  return seen.size;
 }

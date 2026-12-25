@@ -51,12 +51,20 @@ CREATE TABLE checkout_items (
     REFERENCES checkouts (checkout_id) ON DELETE CASCADE
 );
 
--- Cluster tables kept for the future ML loop (item clustering). Empty until the
--- clusterer populates them; LineItem no longer REQUIRES a cluster.
+-- ML-loop output tables (item clustering + price anomalies). Empty until the
+-- clusterer (deploy/ml/cluster_items.py) populates them; the clusterer OWNS
+-- these and rebuilds them each run, so this is just the fresh-boot shape.
+-- LineItem no longer REQUIRES a cluster.
 CREATE TABLE clusters (
-  cluster_code INT          NOT NULL,
-  is_active    TINYINT(1)   NOT NULL DEFAULT 1,
-  label        VARCHAR(128) NULL,
+  cluster_code INT           NOT NULL,
+  is_active    TINYINT(1)    NOT NULL DEFAULT 1,
+  label        VARCHAR(128)  NULL,              -- most frequent item name in the cluster
+  method       VARCHAR(32)   NULL,              -- e.g. 'tfidf-agglomerative'
+  item_count   INT           NULL,
+  avg_price    DECIMAL(18,2) NULL,              -- :hasAveragePrice (reference price)
+  median_price DECIMAL(18,2) NULL,
+  price_lo     DECIMAL(18,2) NULL,              -- IQR lower fence (anomaly bound)
+  price_hi     DECIMAL(18,2) NULL,              -- IQR upper fence (anomaly bound)
   PRIMARY KEY (cluster_code)
 );
 
@@ -66,4 +74,16 @@ CREATE TABLE item_clusters (
   clustered_at     DATETIME    NULL,
   PRIMARY KEY (checkout_item_id),
   KEY ix_itemclusters_cluster (cluster_code)
+);
+
+-- Per-item price-anomaly flags (annex code 1001). One row per flagged item.
+CREATE TABLE anomalies (
+  anomaly_id          VARCHAR(80)  NOT NULL,    -- {checkout_item_id}-{code}
+  checkout_item_id    VARCHAR(64)  NOT NULL,
+  anomaly_code        VARCHAR(8)   NOT NULL,    -- 1001 = Price anomaly
+  anomaly_description VARCHAR(128) NULL,        -- e.g. 'Price anomaly (high)'
+  detail              VARCHAR(255) NULL,        -- unit price vs cluster fences
+  detected_at         DATETIME     NULL,
+  PRIMARY KEY (anomaly_id),
+  KEY ix_anomaly_item (checkout_item_id)
 );

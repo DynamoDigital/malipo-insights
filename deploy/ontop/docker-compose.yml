@@ -91,5 +91,24 @@ services:
       # the gateway runs on a different host/port than the dashboard.
       API_ENDPOINT: "${DASHBOARD_API_ENDPOINT:-}"
 
+  # ── ML loop (item clustering + price anomalies) — one-shot, on demand ────────
+  # Not started by `up`; run explicitly against the live DB:
+  #   docker compose --profile ml run --rm ml
+  # It (re)builds the clusters / item_clusters / anomalies tables Ontop maps.
+  ml:
+    build: ../ml
+    profiles: ["ml"]
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DB_HOST: db
+      DB_NAME: malipo
+      DB_USER: ontop
+      DB_PASSWORD: ontoppass
+      CLUSTER_DISTANCE_THRESHOLD: "${CLUSTER_DISTANCE_THRESHOLD:-0.55}"
+      ANOMALY_MIN_CLUSTER: "${ANOMALY_MIN_CLUSTER:-8}"
+      ANOMALY_IQR_K: "${ANOMALY_IQR_K:-1.5}"
+
 volumes:
   malipo_db_data:

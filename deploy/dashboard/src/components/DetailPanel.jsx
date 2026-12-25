@@ -31,6 +31,7 @@ export default function DetailPanel({ node, elements, onSelect }) {
       { num: node.nItems ?? '—', lbl: 'line items' },
       { num: money(node.value).replace('KES ', ''), lbl: 'value (KES)' },
     ];
+    if (node.nAnomalies > 0) stats.push({ num: node.nAnomalies, lbl: 'price flags', flag: true });
     if (node.type === 'Payee' && node.billerType) {
       stats.unshift({ num: node.billerType.toLowerCase(), lbl: 'payee type' });
     }
@@ -50,18 +51,29 @@ export default function DetailPanel({ node, elements, onSelect }) {
       { num: node.nItems ?? '—', lbl: 'line items' },
       { num: money(node.value).replace('KES ', ''), lbl: 'value (KES)' },
     ];
+    if (node.nAnomalies > 0) stats.push({ num: node.nAnomalies, lbl: 'price flags', flag: true });
     listTitle = node.domain ? `Line items · ${node.domain}` : 'Line items';
     list = children
       .sort((a, b) => (b.price ?? 0) - (a.price ?? 0))
-      .map((m) => ({ id: m.id, label: m.label, price: m.price }));
+      .map((m) => ({ id: m.id, label: m.label, price: m.price, flag: m.anomaly }));
   } else if (node.type === 'LineItem') {
     const checkout = node.checkout ? nodeById[node.checkout] : null;
     stats = [
       { num: node.price != null ? node.price.toFixed(2) : '—', lbl: 'unit price (KES)' },
       { num: node.qty ?? '—', lbl: 'qty' },
     ];
+    if (node.clusterAvg != null) {
+      stats.push({ num: node.clusterAvg.toFixed(2), lbl: 'cluster avg (KES)' });
+    }
     listTitle = 'Links';
     list = [
+      node.cluster && { id: null, label: `cluster · ${node.cluster}`, price: null },
+      node.anomaly && {
+        id: null,
+        label: node.anomalyDesc || 'Price anomaly',
+        price: null,
+        flag: true,
+      },
       checkout && { id: checkout.id, label: `on ${checkout.label}`, price: null },
       node.date && { id: null, label: `date ${node.date.slice(0, 10)}`, price: null },
     ].filter(Boolean);
@@ -77,7 +89,7 @@ export default function DetailPanel({ node, elements, onSelect }) {
 
       <div className="stat-row">
         {stats.map((s, i) => (
-          <div className="stat" key={i}>
+          <div className={`stat${s.flag ? ' flag' : ''}`} key={i}>
             <div className="num">{s.num}</div>
             <div className="lbl">{s.lbl}</div>
           </div>
@@ -92,10 +104,11 @@ export default function DetailPanel({ node, elements, onSelect }) {
           {list.map((row, i) => (
             <li
               key={i}
+              className={row.flag ? 'flag' : undefined}
               style={{ cursor: row.id ? 'pointer' : 'default' }}
               onClick={() => row.id && onSelect(row.id)}
             >
-              <span>{row.label}</span>
+              <span>{row.flag ? `⚠ ${row.label}` : row.label}</span>
               {row.price != null && <span className="price">{money(row.price)}</span>}
               {row.meta && <span className="price">{row.meta}</span>}
             </li>

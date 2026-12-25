@@ -20,14 +20,17 @@ from .db import AppUser
 
 PREFIX = (
     "PREFIX : <http://example.org/ontology/malipo-insights#>\n"
-    "PREFIX skos: <http://www.w3.org/2004/02/skos/core#>"
+    "PREFIX skos: <http://www.w3.org/2004/02/skos/core#>\n"
+    "PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>"
 )
 
 # One row per line item (or per checkout when it has none), decorated with its
-# checkout, business domain/theme, payee and owning tenant.
+# checkout, business domain/theme, payee and owning tenant, plus the ML loop's
+# cluster (label + reference price) and any price-anomaly flag.
 _SELECT = (
     "SELECT ?checkout ?title ?tenant ?domain ?theme ?payee ?billerType\n"
-    "       ?item ?itemName ?price ?qty ?date WHERE {\n"
+    "       ?item ?itemName ?price ?qty ?date\n"
+    "       ?cluster ?clusterLabel ?clusterAvg ?anomalyCode ?anomalyDesc WHERE {\n"
     "  ?checkout a :Checkout ;\n"
     "            :belongsToTenant ?__t .\n"
     "  ?__t :hasTenantId ?tenant .\n"
@@ -41,7 +44,13 @@ _SELECT = (
     "             OPTIONAL { ?item :hasItemName ?itemName }\n"
     "             OPTIONAL { ?item :hasUnitPrice ?price }\n"
     "             OPTIONAL { ?item :hasQuantity ?qty }\n"
-    "             OPTIONAL { ?item :hasCheckoutDate ?date } }\n"
+    "             OPTIONAL { ?item :hasCheckoutDate ?date }\n"
+    "             OPTIONAL { ?item :assignedToCluster ?cluster .\n"
+    "                        OPTIONAL { ?cluster rdfs:label ?clusterLabel }\n"
+    "                        OPTIONAL { ?cluster :hasAveragePrice ?clusterAvg } }\n"
+    "             OPTIONAL { ?item :hasAnomaly ?__an .\n"
+    "                        OPTIONAL { ?__an :hasAnomalyCode ?anomalyCode }\n"
+    "                        OPTIONAL { ?__an :hasAnomalyDescription ?anomalyDesc } } }\n"
 )
 # Scoped: the scope hop is MANDATORY and filtered. NB SPARQL uses { } braces,
 # so we substitute with str.replace, not str.format.

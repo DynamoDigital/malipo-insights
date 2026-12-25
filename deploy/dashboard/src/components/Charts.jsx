@@ -8,15 +8,16 @@ import {
   YAxis,
   CartesianGrid,
   Tooltip,
+  Legend,
 } from 'recharts';
-import { CHART, INK } from '../theme.js';
+import { CHART, INK, ANOMALY } from '../theme.js';
 
 const axis = { fontSize: 11, fill: INK.textSecondary };
 const tooltipStyle = { fontSize: 12, borderRadius: 8, border: `1px solid ${INK.border}` };
 const cursor = { fill: 'rgba(37,125,224,0.06)' };
 
 export default function Charts({ data }) {
-  const { themes, payees, domains, activity } = data;
+  const { themes, payees, domains, activity, clusters, anomalies } = data;
 
   return (
     <div className="charts">
@@ -78,6 +79,32 @@ export default function Charts({ data }) {
               <Tooltip contentStyle={tooltipStyle} />
               <Line type="monotone" dataKey="checkouts" stroke={CHART.primary} strokeWidth={2} dot={{ r: 2.5, fill: CHART.primary }} activeDot={{ r: 5 }} />
             </LineChart>
+          </ResponsiveContainer>
+        </div>
+      )}
+
+      {/* 5 — item clusters (ML loop) with price-anomaly overlay */}
+      {clusters && clusters.length > 0 && (
+        <div className="card">
+          <h3>
+            Top item clusters
+            {anomalies > 0 && (
+              <span className="flag-badge" title="Line items flagged as price anomalies">
+                ⚠ {anomalies} price flags
+              </span>
+            )}
+          </h3>
+          <p className="sub">Items grouped by name similarity; red = flagged as a price anomaly</p>
+          <ResponsiveContainer width="100%" height={260}>
+            <BarChart layout="vertical" data={clusters} margin={{ top: 8, right: 16, bottom: 4, left: 8 }}>
+              <CartesianGrid horizontal={false} stroke={INK.grid} />
+              <XAxis type="number" tick={axis} tickLine={false} axisLine={{ stroke: INK.baseline }} />
+              <YAxis type="category" dataKey="cluster" tick={axis} tickLine={false} axisLine={false} width={160} />
+              <Tooltip contentStyle={tooltipStyle} cursor={cursor} />
+              <Legend wrapperStyle={{ fontSize: 11 }} />
+              <Bar dataKey="normal" name="items" stackId="c" fill={CHART.primary} maxBarSize={18} />
+              <Bar dataKey="anomalies" name="flagged" stackId="c" fill={ANOMALY} radius={[0, 4, 4, 0]} maxBarSize={18} />
+            </BarChart>
           </ResponsiveContainer>
         </div>
       )}

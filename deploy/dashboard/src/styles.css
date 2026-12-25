@@ -7,6 +7,7 @@
   --baseline: #c2c2c2;
   --border: rgba(11, 11, 11, 0.1);
   --accent: #257de0;
+  --anomaly: #d6336c;
   font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
   color: var(--text-primary);
 }
@@ -126,6 +127,20 @@ body { background: var(--page); }
 .detail li { display: flex; justify-content: space-between; padding: 6px 0; border-bottom: 1px solid var(--grid); font-size: 13px; }
 .detail li .price { font-variant-numeric: tabular-nums; color: var(--text-secondary); }
 .detail .empty { color: var(--text-secondary); font-size: 13px; font-style: italic; }
+
+/* price-anomaly flag accents */
+.detail .stat.flag { border-color: var(--anomaly); }
+.detail .stat.flag .num { color: var(--anomaly); }
+.detail li.flag span:first-child { color: var(--anomaly); font-weight: 600; }
+.card h3 .flag-badge {
+  float: right;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--anomaly);
+  background: rgba(214, 51, 108, 0.1);
+  border-radius: 10px;
+  padding: 1px 8px;
+}
 
 /* ── Charts ──────────────────────────────────────────────── */
 .charts {
