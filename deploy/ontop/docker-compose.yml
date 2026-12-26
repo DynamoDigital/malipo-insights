@@ -68,6 +68,7 @@ services:
       SCOPE_MODE: "${SCOPE_MODE:-tenant}"
       SCOPE_SUBJECT: "${SCOPE_SUBJECT:-:belongsToTenant}"
       SCOPE_PREDICATE: "${SCOPE_PREDICATE:-:hasTenantId}"
+      K_ANON: "${K_ANON:-5}"
       ONTOP_URL: "http://ontop:8080/sparql"
       DB_HOST: db
       DB_NAME: malipo

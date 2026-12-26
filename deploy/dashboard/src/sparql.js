@@ -43,3 +43,24 @@ export async function fetchGraph() {
   });
   return handle(res);
 }
+
+// Fetch the k-anonymized cross-tenant benchmark (JSON, not SPARQL results).
+// Returns { k, scope, admin, rows: [...] } — see the gateway's benchmark.py.
+export async function fetchBenchmark() {
+  const token = getToken();
+  const res = await fetch(`${apiBase()}/benchmark`, {
+    headers: {
+      Accept: 'application/json',
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    },
+  });
+  if (res.status === 401) {
+    logout();
+    throw new AuthError('Session expired — please sign in again.');
+  }
+  if (!res.ok) {
+    const text = await res.text().catch(() => '');
+    throw new Error(`${res.status} ${res.statusText}: ${text.slice(0, 300)}`);
+  }
+  return res.json();
+}

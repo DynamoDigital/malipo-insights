@@ -8,6 +8,7 @@ from .config import settings
 from .db import init_db
 from .routes_admin import router as admin_router
 from .routes_auth import router as auth_router
+from .routes_benchmark import router as benchmark_router
 from .routes_data import router as data_router
 from .routes_sparql import router as sparql_router
 
@@ -32,6 +33,7 @@ app.include_router(auth_router)
 app.include_router(data_router)
 app.include_router(sparql_router)
 app.include_router(admin_router)
+app.include_router(benchmark_router)
 
 
 @app.get("/health")
@@ -41,4 +43,5 @@ def health():
         "auth_mode": settings.auth_mode,
         "open_registration": settings.allow_open_registration,
         "scope_mode": settings.scope_mode,
+        "k_anon": settings.k_anon,
     }

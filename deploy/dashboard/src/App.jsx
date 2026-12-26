@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { fetchGraph, getEndpoint, AuthError } from './sparql.js';
+import { fetchGraph, fetchBenchmark, getEndpoint, AuthError } from './sparql.js';
 import { me, logout as doLogout } from './auth.js';
 import { buildAggregateGraph, byTheme, topPayees, byDomain, activityByMonth, topClusters, anomalyCount } from './graph.js';
 import Login from './components/Login.jsx';
@@ -8,6 +8,7 @@ import Explorer from './components/Explorer.jsx';
 import Legend from './components/Legend.jsx';
 import DetailPanel from './components/DetailPanel.jsx';
 import Charts from './components/Charts.jsx';
+import Benchmarks from './components/Benchmarks.jsx';
 
 export default function App() {
   const [authed, setAuthed] = useState(null); // null = checking, false = login, true = in
@@ -62,6 +63,7 @@ function Dashboard({ user, onLogout }) {
   const [expanded, setExpanded] = useState(() => new Set());
   const [selectedId, setSelectedId] = useState(null);
   const [resetKey, setResetKey] = useState(0);
+  const [bench, setBench] = useState(null);
 
   useEffect(() => {
     let alive = true;
@@ -72,6 +74,13 @@ function Dashboard({ user, onLogout }) {
         if (e instanceof AuthError) return onLogout();
         setError(e.message);
         setLoading(false);
+      });
+    // Benchmarks are independent of the graph; a failure here must not block it.
+    fetchBenchmark()
+      .then((b) => alive && setBench(b))
+      .catch((e) => {
+        if (e instanceof AuthError) return onLogout();
+        /* leave bench null — the section just won't render */
       });
     return () => {
       alive = false;
@@ -156,6 +165,8 @@ function Dashboard({ user, onLogout }) {
       </div>
 
       <Charts data={charts} />
+
+      <Benchmarks data={bench} />
 
       <div className={`status${error ? ' error' : ''}`}>
         {loading && `Querying ${getEndpoint()} …`}

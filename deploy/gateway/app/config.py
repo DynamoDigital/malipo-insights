@@ -41,6 +41,12 @@ class Settings(BaseSettings):
     scope_subject: str = ":belongsToTenant"
     scope_predicate: str = ":hasTenantId"
 
+    # ---- k-anonymity for cross-tenant benchmarks (/benchmark) ----
+    # A per-cluster benchmark is released to a tenant ONLY if at least this many
+    # OTHER tenants (the caller's own rows are always excluded from the peer
+    # aggregate) contributed to it. Prevents a caller isolating a single peer.
+    k_anon: int = 5
+
     # Database (reuses the bundled MariaDB; app_users is a Python-owned table)
     db_host: str = "db"
     db_port: int = 3306
